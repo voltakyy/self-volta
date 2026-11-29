@@ -10,6 +10,7 @@ import '../services/todo_notifications.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../widgets/sv_time_picker.dart';
 
 Future<void> showWorkoutReminderSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -45,8 +46,9 @@ class _WorkoutReminderSheetState extends State<_WorkoutReminderSheet> {
 
   Future<void> _pickTime() async {
     final st = AppState.I;
-    final picked = await showTimePicker(
+    final picked = await showSvTimePicker(
       context: context,
+      title: 'Jam pengingat latihan',
       initialTime: TimeOfDay(
         hour: st.workoutReminderMin ~/ 60,
         minute: st.workoutReminderMin % 60,

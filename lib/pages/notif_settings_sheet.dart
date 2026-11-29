@@ -1,14 +1,17 @@
-// Sheet setelan notifikasi: izin sistem, nada dering, getar, dan jadwal
-// pengingat latihan. Nada default = nada notifikasi bawaan HP; user bisa
-// memilih nada lain kapan saja (disimpan di sv_v1).
+// Sheet setelan notifikasi: status & pintasan izin perangkat, nada dering
+// (termasuk 6 nada bawaan, audio kustom dari HP, dan Ringtone Picker HP),
+// getar, dan jadwal pengingat latihan.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../services/alarm_audio.dart';
 import '../services/todo_notifications.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../widgets/custom_alarm_card.dart';
+import '../widgets/permission_onboarding_sheet.dart';
 import 'workout_reminder_sheet.dart';
 
 Future<void> showNotifSettingsSheet(BuildContext context) {
@@ -28,23 +31,17 @@ class _NotifSettingsSheet extends StatefulWidget {
 }
 
 class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
-  bool _asking = false;
+  bool _picking = false;
 
-  Future<void> _askPermission() async {
-    setState(() => _asking = true);
-    final ok = await TodoNotif.requestPermission();
+  void _toast(String copy, {bool error = false}) {
     if (!mounted) return;
-    setState(() => _asking = false);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            ok
-                ? 'Izin notifikasi diberikan.'
-                : 'Izin belum diberikan — aktifkan dari Setelan Android.',
-          ),
+          content: Text(copy),
           behavior: SnackBarBehavior.floating,
+          backgroundColor: error ? Star.error : Star.star,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -55,49 +52,25 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
   Future<void> _testAlarm() async {
     final ok = await TodoNotif.scheduleTest();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? 'Notifikasi uji dijadwalkan 10 detik lagi. Kunci layar sekarang.'
-                : 'Gagal menjadwalkan alarm — cek izin notifikasi Android.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
-  }
-
-  Future<void> _askFullScreen() async {
-    final ok = await TodoNotif.requestFullScreenPermission();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            ok == true
-                ? 'Izin alarm layar penuh aktif.'
-                : ok == null
-                ? 'Android versi ini tidak membutuhkan izin tambahan.'
-                : 'Izin belum diberikan — alarm tetap muncul sebagai notifikasi.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
+    _toast(
+      ok
+          ? 'Alarm uji dijadwalkan 10 detik lagi — suara looping & layar penuh akan langsung muncul.'
+          : 'Gagal menjadwalkan alarm — cek izin perangkat di atas.',
+      error: !ok,
+    );
   }
 
   Future<void> _pickSound(String key) async {
     final st = AppState.I;
+    if (key == 'kustom' && !st.hasCustomAlarm) {
+      await _pickCustomFileForNotif();
+      return;
+    }
+    if (key == 'hp' && !st.hasCustomSystemNotif) {
+      await _pickSystemRingtone();
+      return;
+    }
     if (st.notifSound == key) {
-      // Ketuk ulang nada yang sama = dengar contohnya lagi.
       await TodoNotif.showTest();
       return;
     }
@@ -108,10 +81,62 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
     await TodoNotif.showTest();
   }
 
+  Future<void> _pickCustomFileForNotif() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final res = await AlarmAudio.pickCustomAudio();
+      if (res == null) return;
+      await AppState.I.setCustomAlarmAudio(
+        res.name,
+        uri: res.uri,
+        activateForNotif: true,
+      );
+      if (!mounted) return;
+      setState(() {});
+      _toast('Audio "${res.name}" aktif untuk notifikasi & alarm!');
+      await TodoNotif.showTest();
+    } on PlatformException catch (e) {
+      _toast(e.message ?? 'File audio tidak bisa dipakai.', error: true);
+    } catch (_) {
+      _toast('Tidak bisa membuka file audio.', error: true);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _pickSystemRingtone() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final res = await AlarmAudio.pickSystemNotif();
+      if (res == null) return;
+      await AppState.I.setSystemNotifAudio(res.name, res.uri);
+      if (!mounted) return;
+      setState(() {});
+      _toast('Nada HP "${res.name}" dipilih!');
+      await TodoNotif.showTest();
+    } on PlatformException catch (e) {
+      _toast(e.message ?? 'Gagal memilih nada dari HP.', error: true);
+    } catch (_) {
+      _toast('Tidak bisa membuka daftar nada HP.', error: true);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final st = AppState.I;
-    final ok = TodoNotif.ready && TodoNotif.granted;
+    final builtInKeys = const [
+      'sistem',
+      'ding',
+      'chime',
+      'lembut',
+      'kristal',
+      'pagi',
+      'tegas',
+    ];
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
@@ -161,7 +186,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Notifikasi',
+                            'Notifikasi & Alarm',
                             style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: 17,
@@ -172,7 +197,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Nada, getar, izin, dan jadwal pengingat.',
+                            'Izin perangkat, nada kustom, getar, dan pengingat.',
                             style: TextStyle(
                               fontFamily: 'Manrope',
                               fontSize: 12,
@@ -198,94 +223,12 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                 ),
                 const SizedBox(height: 14),
 
-                // ---- status izin ----
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                  decoration: BoxDecoration(
-                    color: ok
-                        ? Star.success.withValues(alpha: .08)
-                        : Star.warning.withValues(alpha: .08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: ok
-                          ? Star.success.withValues(alpha: .22)
-                          : Star.warning.withValues(alpha: .22),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        ok
-                            ? Icons.check_circle_rounded
-                            : Icons.error_outline_rounded,
-                        size: 20,
-                        color: ok ? Star.success : Star.warning,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ok
-                                  ? 'Notifikasi aktif'
-                                  : 'Notifikasi belum aktif',
-                              style: TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: ok ? Star.success : Star.warning,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              !TodoNotif.ready
-                                  ? 'Perangkat ini tidak mendukung notifikasi sistem; pengingat tampil sebagai banner di app.'
-                                  : ok
-                                  ? 'Pengingat muncul di luar app, termasuk saat layar mati.'
-                                  : 'Izinkan sekali agar pengingat bisa berbunyi.',
-                              style: const TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 11.5,
-                                height: 1.35,
-                                color: Star.mut,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (TodoNotif.ready && !ok) ...[
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          height: 34,
-                          child: FilledButton(
-                            onPressed: _asking ? null : _askPermission,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Star.star,
-                              foregroundColor: Star.onAccent,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              textStyle: const TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            child: Text(_asking ? '…' : 'Izinkan'),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                // ---- status & pintasan izin perangkat ----
+                const DevicePermissionsShortcutCard(),
                 const SizedBox(height: 18),
 
-                // ---- nada dering ----
-                const _SecLabel('Nada dering'),
+                // ---- nada notifikasi (termasuk custom dari perangkat!) ----
+                const _SecLabel('Nada notifikasi & pengingat'),
                 const SizedBox(height: 8),
                 Container(
                   decoration: BoxDecoration(
@@ -294,7 +237,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                   ),
                   child: Column(
                     children: [
-                      for (var i = 0; i < AppState.notifSounds.length; i++) ...[
+                      for (var i = 0; i < builtInKeys.length; i++) ...[
                         if (i > 0)
                           const Padding(
                             padding: EdgeInsets.only(left: 46),
@@ -305,134 +248,149 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                             ),
                           ),
                         _SoundRow(
-                          key: Key('notif-sound-${AppState.notifSounds[i]}'),
-                          title: _soundTitle(i),
-                          subtitle: _soundSub(i),
-                          selected: st.notifSound == AppState.notifSounds[i],
-                          onTap: () => _pickSound(AppState.notifSounds[i]),
+                          key: Key('notif-sound-${builtInKeys[i]}'),
+                          title: _soundTitle(builtInKeys[i]),
+                          subtitle: _soundSub(builtInKeys[i]),
+                          selected: st.notifSound == builtInKeys[i],
+                          onTap: () => _pickSound(builtInKeys[i]),
                         ),
                       ],
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        key: const Key('notif-sound-hp'),
+                        title: st.hasCustomSystemNotif
+                            ? 'Nada HP: ${st.customNotifSystemName}'
+                            : 'Pilih Nada dari HP',
+                        subtitle: 'Ambil dari daftar nada notifikasi / dering bawaan HP',
+                        selected: st.notifSound == 'hp',
+                        onTap: () => _pickSound('hp'),
+                        trailingAction: TextButton(
+                          onPressed: _picking ? null : _pickSystemRingtone,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 30),
+                          ),
+                          child: const Text(
+                            'Pilih',
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Star.star,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        key: const Key('notif-sound-kustom'),
+                        title: st.hasCustomAlarm
+                            ? 'File Audio: ${st.customAlarmName}'
+                            : 'Pilih File Audio Sendiri',
+                        subtitle:
+                            'MP3 / WAV / M4A dari perangkatmu untuk notifikasi & alarm',
+                        selected: st.notifSound == 'kustom',
+                        onTap: () => _pickSound('kustom'),
+                        trailingAction: TextButton(
+                          onPressed: _picking ? null : _pickCustomFileForNotif,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 30),
+                          ),
+                          child: const Text(
+                            'Pilih',
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Star.star,
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Nada diputar sebagai contoh saat dipilih. Pengaturan nada '
-                  'per aplikasi di Android hanya berlaku untuk kanal baru, '
-                  'jadi pengingat dijadwalkan ulang otomatis.',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 10.5,
-                    height: 1.4,
-                    color: Star.faint,
-                  ),
-                ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: OutlinedButton.icon(
-                    onPressed: !TodoNotif.ready ? null : TodoNotif.showTest,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Star.star,
-                      side: const BorderSide(color: Star.line, width: 1),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: const Text('Tes nada sekarang'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: OutlinedButton.icon(
-                    onPressed: !TodoNotif.ready ? null : _testAlarm,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Star.star,
-                      side: const BorderSide(color: Star.line, width: 1),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 40,
+                        child: OutlinedButton.icon(
+                          onPressed: !TodoNotif.ready ? null : TodoNotif.showTest,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Star.star,
+                            side: const BorderSide(color: Star.line, width: 1),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                          label: const Text('Tes notifikasi'),
+                        ),
                       ),
                     ),
-                    icon: const Icon(Icons.alarm_rounded, size: 18),
-                    label: const Text('Tes alarm 10 detik'),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 40,
+                        child: OutlinedButton.icon(
+                          onPressed: !TodoNotif.ready ? null : _testAlarm,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Star.star,
+                            side: const BorderSide(color: Star.line, width: 1),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          icon: const Icon(Icons.alarm_rounded, size: 18),
+                          label: const Text('Tes alarm 10 dtk'),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Tes nada = langsung berbunyi. Tes alarm = lewat sistem, sama '
-                  'seperti pengingat tugas; kunci layar setelah menekannya.',
+                  'Tes alarm 10 dtk menjalankan mesin alarm penuh asli (suara looping + layar penuh otomatis).',
                   style: TextStyle(
                     fontFamily: 'Manrope',
-                    fontSize: 11.5,
-                    height: 1.45,
-                    color: Star.mut,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: OutlinedButton.icon(
-                    onPressed: !TodoNotif.ready ? null : _askFullScreen,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Star.star,
-                      side: const BorderSide(color: Star.line, width: 1),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    icon: const Icon(Icons.lock_open_rounded, size: 18),
-                    label: const Text('Izinkan alarm layar penuh'),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Android 14+ meminta izin khusus agar alarm bisa membuka '
-                  'layar saat HP terkunci. Tanpa izin, alarm tetap berbunyi '
-                  'sebagai notifikasi biasa.',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 10.5,
+                    fontSize: 11,
                     height: 1.4,
-                    color: Star.faint,
+                    color: Star.mut,
                   ),
                 ),
                 const SizedBox(height: 18),
 
-                // ---- nada alarm kustom ----
-                const _SecLabel('Nada alarm kustom'),
+                // ---- nada audio kustom dari file HP ----
+                const _SecLabel('Audio kustom dari perangkat (Notifikasi & Alarm)'),
                 const SizedBox(height: 8),
-                const CustomAlarmCard(dense: true),
-                const SizedBox(height: 6),
-                const Text(
-                  'Hanya untuk alarm layar penuh. Notifikasi biasa tetap memakai '
-                  'nada di atas karena kanal Android mengunci suaranya.',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 10.5,
-                    height: 1.4,
-                    color: Star.faint,
-                  ),
-                ),
+                const CustomAlarmCard(dense: true, activateNotifOnPick: true),
                 const SizedBox(height: 18),
 
                 // ---- getar ----
@@ -459,7 +417,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Ikut pola getar bawaan ponsel.',
+                              'Ikut pola getar bawaan ponsel & getar alarm penuh.',
                               style: TextStyle(
                                 fontFamily: 'Manrope',
                                 fontSize: 11.5,
@@ -542,7 +500,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                 const SizedBox(height: 12),
                 const Text(
                   'Pengingat To-Do otomatis aktif saat tugas diberi jam. '
-                  'Setiap tugas bisa dimatikan sendiri di editornya.',
+                  'Setiap tugas bisa memakai nada khusus atau alarm penuh.',
                   style: TextStyle(
                     fontFamily: 'Manrope',
                     fontSize: 11,
@@ -558,20 +516,24 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
     );
   }
 
-  static String _soundTitle(int i) => switch (i) {
-    0 => 'Nada sistem',
-    1 => 'Ding',
-    2 => 'Chime',
-    3 => 'Lembut',
-    _ => '',
+  static String _soundTitle(String key) => switch (key) {
+    'ding' => 'Ding',
+    'chime' => 'Chime',
+    'lembut' => 'Lembut',
+    'kristal' => 'Kristal',
+    'pagi' => 'Pagi cerah',
+    'tegas' => 'Tegas',
+    _ => 'Nada sistem',
   };
 
-  static String _soundSub(int i) => switch (i) {
-    0 => 'Bawaan HP — default sebelum diubah',
-    1 => 'Bel tunggal pendek, tegas',
-    2 => 'Dua nada naik, seperti pesan masuk',
-    3 => 'Nada rendah hangat untuk malam',
-    _ => '',
+  static String _soundSub(String key) => switch (key) {
+    'ding' => 'Bel tunggal pendek, tegas',
+    'chime' => 'Dua nada naik, seperti pesan masuk',
+    'lembut' => 'Nada rendah hangat untuk malam',
+    'kristal' => 'Arpeggio bening empat nada',
+    'pagi' => 'Nada bangun pagi yang segar',
+    'tegas' => 'Ketukan ganda jelas untuk tugas penting',
+    _ => 'Bawaan HP — default sebelum diubah',
   };
 }
 
@@ -596,6 +558,7 @@ class _SoundRow extends StatelessWidget {
   final String subtitle;
   final bool selected;
   final VoidCallback onTap;
+  final Widget? trailingAction;
 
   const _SoundRow({
     super.key,
@@ -603,6 +566,7 @@ class _SoundRow extends StatelessWidget {
     required this.subtitle,
     required this.selected,
     required this.onTap,
+    this.trailingAction,
   });
 
   @override
@@ -628,6 +592,8 @@ class _SoundRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 13.5,
@@ -646,6 +612,7 @@ class _SoundRow extends StatelessWidget {
                 ],
               ),
             ),
+            ?trailingAction,
             if (selected)
               const Icon(Icons.graphic_eq_rounded, size: 18, color: Star.star),
           ],

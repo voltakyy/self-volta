@@ -81,7 +81,14 @@ void main() {
     const keep = 'android/app/src/main/res/raw/keep.xml';
     expect(File(keep).existsSync(), isTrue);
     final xml = File(keep).readAsStringSync();
-    for (final name in const ['notif_ding', 'notif_chime', 'notif_lembut']) {
+    for (final name in const [
+      'notif_ding',
+      'notif_chime',
+      'notif_lembut',
+      'notif_kristal',
+      'notif_pagi',
+      'notif_tegas',
+    ]) {
       expect(xml, contains('@raw/$name'));
       expect(
         File('android/app/src/main/res/raw/$name.wav').existsSync(),
@@ -89,5 +96,14 @@ void main() {
         reason: 'Aset $name.wav hilang.',
       );
     }
+  });
+
+  test('manifest mendeklarasikan AlarmService dan AlarmReceiver', () {
+    final xml = manifest.readAsStringSync();
+    expect(xml, contains('.AlarmService'));
+    expect(xml, contains('android:foregroundServiceType="mediaPlayback"'));
+    expect(xml, contains('.AlarmReceiver'));
+    expect(xml, contains('android.permission.SYSTEM_ALERT_WINDOW'));
+    expect(xml, contains('android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'));
   });
 }

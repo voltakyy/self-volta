@@ -1,31 +1,102 @@
-// Jembatan audio alarm ke Android asli.
+// Jembatan audio alarm, nada kustom, penjadwal alarm native, dan izin perangkat.
 //
-// Flutter tidak punya pemutar audio looping bawaan. Supaya alarm layar penuh
-// benar-benar berbunyi terus di layar terkunci (tanpa menambah package), UI
-// memanggil MethodChannel ini. Di web/desktop semua panggilan menjadi no-op
-// agar preview tetap berjalan.
+// Di Android asli, alarm layar penuh memakai AlarmManager.setAlarmClock() ->
+// AlarmReceiver -> AlarmService (ForegroundService) agar nada alarm kustom
+// langsung berbunyi looping dan layar alarm terbuka otomatis tanpa harus
+// menunggu user mengetuk notifikasi. Di web/desktop semua panggilan menjadi no-op.
 
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+class DevicePermissionStatus {
+  final bool notifications;
+  final bool exactAlarm;
+  final bool fullScreen;
+  final bool overlay;
+  final bool battery;
+  final int sdk;
+
+  const DevicePermissionStatus({
+    this.notifications = true,
+    this.exactAlarm = true,
+    this.fullScreen = true,
+    this.overlay = true,
+    this.battery = true,
+    this.sdk = 0,
+  });
+
+  bool get allGranted =>
+      notifications && exactAlarm && fullScreen && overlay && battery;
+
+  bool get coreAlarmGranted => notifications && exactAlarm && fullScreen;
+
+  int get missingCount =>
+      (notifications ? 0 : 1) +
+      (exactAlarm ? 0 : 1) +
+      (fullScreen ? 0 : 1) +
+      (overlay ? 0 : 1) +
+      (battery ? 0 : 1);
+}
+
+class PickedAudioResult {
+  final String name;
+  final String uri;
+
+  const PickedAudioResult({required this.name, required this.uri});
+}
+
 class AlarmAudio {
   static const _channel = MethodChannel('selfvolta/alarm');
 
   static bool get _supported => !kIsWeb && Platform.isAndroid;
 
-  /// Penanda preview aktif; start/stop lain membatalkan preview agar alarm
-  /// sungguhan tidak ikut dimatikan oleh timer preview.
   static int _previewToken = 0;
 
+  static void Function(String payload)? _onOpenAlarm;
+
+  /// Pasang handler saat Android membuka alarm dari native service / intent.
+  static void setOpenAlarmHandler(void Function(String payload)? handler) {
+    _onOpenAlarm = handler;
+    if (!_supported) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'openAlarm') {
+        final payload = call.arguments as String? ?? '';
+        if (payload.isNotEmpty) {
+          _onOpenAlarm?.call(payload);
+        }
+      }
+    });
+  }
+
+  /// Cek apakah ada payload alarm yang belum dibuka (mis. saat cold start).
+  static Future<String?> getPendingAlarm() async {
+    if (!_supported) return null;
+    try {
+      final res = await _channel.invokeMethod<String>('getPendingAlarm');
+      if (res != null && res.isNotEmpty) return res;
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> clearPendingAlarm() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('clearPendingAlarm');
+    } catch (_) {}
+  }
+
   /// Mulai nada alarm berulang. `sound` = '', 'sistem', 'ding', 'chime',
-  /// 'lembut', atau 'kustom'.
-  static Future<void> start({String sound = ''}) async {
+  /// 'lembut', 'kristal', 'pagi', 'tegas', 'kustom', atau 'hp'.
+  static Future<void> start({String sound = '', String customUri = ''}) async {
     if (!_supported) return;
     _previewToken++;
     try {
-      await _channel.invokeMethod<void>('start', {'sound': sound});
+      await _channel.invokeMethod<void>('start', {
+        'sound': sound,
+        'customUri': customUri,
+      });
     } catch (_) {}
   }
 
@@ -37,13 +108,37 @@ class AlarmAudio {
     } catch (_) {}
   }
 
-  /// Buka pemilih file audio milik user, lalu simpan sebagai nada alarm.
-  ///
-  /// Mengembalikan nama file yang dipilih, `null` bila user batal, atau
-  /// melempar [PlatformException] bila file terlalu besar / tidak terbaca.
-  static Future<String?> pickCustom() async {
+  /// Buka pemilih file audio milik user (MP3/WAV/M4A), salin ke app & MediaStore.
+  static Future<PickedAudioResult?> pickCustomAudio() async {
     if (!_supported) return null;
-    return _channel.invokeMethod<String>('pickCustom');
+    final res = await _channel.invokeMapMethod<String, dynamic>('pickCustom');
+    if (res == null) return null;
+    final name = (res['name'] as String? ?? '').trim();
+    final uri = (res['uri'] as String? ?? '').trim();
+    if (name.isEmpty) return null;
+    return PickedAudioResult(name: name, uri: uri);
+  }
+
+  /// Kompatibilitas lama: kembalikan nama file saja.
+  static Future<String?> pickCustom() async {
+    final res = await pickCustomAudio();
+    return res?.name;
+  }
+
+  /// Buka pemilih nada bawaan HP (RingtoneManager) untuk notifikasi/alarm.
+  static Future<PickedAudioResult?> pickSystemNotif() async {
+    if (!_supported) return null;
+    final res = await _channel.invokeMapMethod<String, dynamic>(
+      'pickSystemNotif',
+    );
+    if (res == null) return null;
+    final name = (res['name'] as String? ?? '').trim();
+    final uri = (res['uri'] as String? ?? '').trim();
+    if (uri.isEmpty) return null;
+    return PickedAudioResult(
+      name: name.isEmpty ? 'Nada bawaan HP' : name,
+      uri: uri,
+    );
   }
 
   /// Hapus file nada kustom dari penyimpanan app.
@@ -55,11 +150,15 @@ class AlarmAudio {
   }
 
   /// Putar nada kustom ±6 detik sebagai contoh, lalu berhenti sendiri.
-  static Future<void> previewCustom() async {
+  static Future<void> previewCustom({String uri = ''}) async {
     if (!_supported) return;
     final token = ++_previewToken;
     try {
-      await _channel.invokeMethod<void>('start', {'sound': 'kustom'});
+      if (uri.isNotEmpty) {
+        await _channel.invokeMethod<void>('previewUri', {'uri': uri});
+      } else {
+        await _channel.invokeMethod<void>('start', {'sound': 'kustom'});
+      }
     } catch (_) {
       return;
     }
@@ -71,7 +170,7 @@ class AlarmAudio {
     } catch (_) {}
   }
 
-  /// Hentikan preview nada kustom tanpa menyentuh alarm yang sedang tampil.
+  /// Hentikan preview nada kustom.
   static Future<void> stopPreview() async {
     if (!_supported) return;
     _previewToken++;
@@ -86,6 +185,101 @@ class AlarmAudio {
     if (!_supported) return;
     try {
       await _channel.invokeMethod<void>('alarmMode', {'on': on});
+    } catch (_) {}
+  }
+
+  /// Jadwalkan alarm native menggunakan AlarmManager.setAlarmClock().
+  static Future<bool> scheduleNativeAlarm({
+    required int id,
+    required DateTime triggerAt,
+    required String payload,
+    required String sound,
+    required String customUri,
+    required bool vibrate,
+  }) async {
+    if (!_supported) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('scheduleAlarm', {
+        'id': id,
+        'triggerAtMillis': triggerAt.millisecondsSinceEpoch,
+        'payload': payload,
+        'sound': sound,
+        'customUri': customUri,
+        'vibrate': vibrate,
+      });
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> cancelNativeAlarm(int id) async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('cancelAlarm', {'id': id});
+    } catch (_) {}
+  }
+
+  static Future<void> cancelAllNativeAlarms() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('cancelAllAlarms');
+    } catch (_) {}
+  }
+
+  /// Cek status lengkap semua izin Android untuk notifikasi & alarm penuh.
+  static Future<DevicePermissionStatus> getPermissionStatus() async {
+    if (!_supported) return const DevicePermissionStatus();
+    try {
+      final map = await _channel.invokeMapMethod<String, dynamic>(
+        'getPermissionStatus',
+      );
+      if (map == null) return const DevicePermissionStatus();
+      return DevicePermissionStatus(
+        notifications: map['notifications'] != false,
+        exactAlarm: map['exactAlarm'] != false,
+        fullScreen: map['fullScreen'] != false,
+        overlay: map['overlay'] != false,
+        battery: map['battery'] != false,
+        sdk: (map['sdk'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return const DevicePermissionStatus();
+    }
+  }
+
+  static Future<void> openExactAlarmSettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openExactAlarmSettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openFullScreenSettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openFullScreenSettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openOverlaySettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openOverlaySettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openBatterySettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openBatterySettings');
+    } catch (_) {}
+  }
+
+  static Future<void> openAppSettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openAppSettings');
     } catch (_) {}
   }
 }

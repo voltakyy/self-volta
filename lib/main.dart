@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'pages/alarm_page.dart';
 import 'pages/shell.dart';
 import 'services/activity_recorder.dart';
+import 'services/alarm_audio.dart';
 import 'services/todo_notifications.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -16,25 +17,28 @@ Future<void> main() async {
   TodoNotif.onPayload = (payload) {
     unawaited(openAlarmFromPayload(payload));
   };
+  AlarmAudio.setOpenAlarmHandler((payload) {
+    unawaited(openAlarmFromPayload(payload));
+  });
   await AppState.I.load();
   // Rekaman GPS yang terputus (app dibunuh sistem) dipulihkan dalam
   // keadaan jeda; user memilih Lanjut / Selesai di halaman Latihan.
   await ActivityRecorder.I.restoreCheckpoint();
   unawaited(AppState.I.syncData());
   runApp(const SelfVoltaApp());
-  // Notifikasi adalah fitur native: inisialisasi setelah frame pertama,
-  // minta izin SEKALI (agar notifikasi benar-benar aktif), lalu jadwalkan
-  // ulang semua pengingat (to-do + latihan) supaya tidak ada yang hilang
-  // setelah update aplikasi.
+  // Notifikasi & alarm native: inisialisasi setelah frame pertama,
+  // konfigurasikan suara kustom, lalu cek apakah app dibuka oleh alarm aktif.
   unawaited(() async {
     await TodoNotif.init();
     TodoNotif.configure(
       sound: AppState.I.notifSound,
       vibrate: AppState.I.notifVibrate,
+      customUri: AppState.I.notifCustomUri,
+      channelGen: AppState.I.notifChannelGen,
     );
-    await TodoNotif.ensurePermissionOnce();
     await AppState.I.resyncNotifications();
-    final initial = await TodoNotif.initialPayload();
+    final pendingNative = await AlarmAudio.getPendingAlarm();
+    final initial = pendingNative ?? await TodoNotif.initialPayload();
     if (initial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(openAlarmFromPayload(initial));

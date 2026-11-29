@@ -1,8 +1,11 @@
 // Perilaku tugas versi baru: nada per tugas, pengulangan, alarm layar penuh,
 // dan tracker rutinitas bulanan.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:self_volta/services/todo_notifications.dart';
 import 'package:self_volta/store.dart';
+import 'package:self_volta/widgets/sv_time_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _fresh() async {
@@ -115,5 +118,63 @@ void main() {
     expect(back.date, '2026-11-13');
     expect(back.taskId, 4);
     expect(back.title, 'Baca');
+  });
+
+  test('audio kustom dan nada HP tersimpan untuk notifikasi & alarm', () async {
+    await _fresh();
+    await AppState.I.setCustomAlarmAudio(
+      'bangun_pagi.mp3',
+      uri: 'content://media/external/audio/media/99',
+      activateForNotif: true,
+    );
+    expect(AppState.I.notifSound, 'kustom');
+    expect(AppState.I.notifCustomUri, 'content://media/external/audio/media/99');
+    expect(TodoNotif.customSoundUri, 'content://media/external/audio/media/99');
+    expect(AppState.I.notifSoundLabel, 'bangun_pagi.mp3');
+
+    await AppState.I.setSystemNotifAudio(
+      'Chime HP',
+      'content://settings/system/notification_sound',
+    );
+    expect(AppState.I.notifSound, 'hp');
+    expect(AppState.I.customNotifSystemName, 'Chime HP');
+    expect(AppState.I.notifSoundLabel, 'Chime HP');
+  });
+
+  testWidgets('SvTimePicker mendukung menit non-kelipatan 5 (presisi 1 menit)', (
+    tester,
+  ) async {
+    TimeOfDay? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await showSvTimePicker(
+                  context: ctx,
+                  initialTime: const TimeOfDay(hour: 6, minute: 17),
+                );
+              },
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('06'), findsWidgets);
+    expect(find.text('17'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pump();
+    expect(find.text('18'), findsOneWidget);
+
+    await tester.tap(find.text('Pakai Jam'));
+    await tester.pumpAndSettle();
+    expect(result, const TimeOfDay(hour: 6, minute: 18));
   });
 }

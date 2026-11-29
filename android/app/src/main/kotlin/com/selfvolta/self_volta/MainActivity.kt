@@ -1,76 +1,304 @@
 package com.selfvolta.self_volta
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 
 /**
- * Activity utama + jembatan alarm layar penuh.
- *
- * Flutter tidak punya pemutar audio looping bawaan, jadi alarm memakai
- * MediaPlayer native yang diulang di stream alarm. Saat alarm aktif activity
- * ditampilkan di atas lockscreen, layar dibangunkan, dan tetap menyala.
+ * Activity utama + jembatan alarm layar penuh, audio kustom (notifikasi & alarm),
+ * serta pintasan izin perangkat Android.
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "selfvolta/alarm"
+    private var methodChannel: MethodChannel? = null
     private var player: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingSystemPick: MethodChannel.Result? = null
+    private var pendingAlarmPayload: String? = null
 
     companion object {
         private const val REQ_PICK_SOUND = 7711
+        private const val REQ_PICK_SYSTEM_SOUND = 7712
         private const val MAX_CUSTOM_BYTES = 25L * 1024L * 1024L
+        private const val PREFS_URI = "sv_custom_sound_uri_v1"
+        private const val KEY_URI = "notif_uri"
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleIncomingAlarmIntent(intent, notifyFlutter = false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingAlarmIntent(intent, notifyFlutter = true)
+    }
+
+    private fun handleIncomingAlarmIntent(intent: Intent?, notifyFlutter: Boolean) {
+        val payload = intent?.getStringExtra(AlarmService.EXTRA_PAYLOAD) ?: return
+        if (payload.isEmpty()) return
+        pendingAlarmPayload = payload
+        AlarmService.savePending(this, payload)
+        setAlarmMode(true)
+        if (notifyFlutter) {
+            methodChannel?.invokeMethod("openAlarm", payload)
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "start" -> {
-                        startAlarm(call.argument<String>("sound") ?: "")
-                        result.success(null)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        methodChannel = ch
+        ch.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    val sound = call.argument<String>("sound") ?: ""
+                    val customUri = call.argument<String>("customUri") ?: ""
+                    // Jika AlarmService sudah membunyikan alarm, jangan memulai player ganda.
+                    if (!AlarmService.isRinging) {
+                        startAlarm(sound, customUri)
                     }
-                    "stop" -> {
-                        stopAlarm()
-                        result.success(null)
-                    }
-                    "alarmMode" -> {
-                        setAlarmMode(call.argument<Boolean>("on") == true)
-                        result.success(null)
-                    }
-                    "pickCustom" -> pickCustomSound(result)
-                    "clearCustom" -> {
-                        clearCustomSound()
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
+                    result.success(null)
                 }
+                "stop" -> {
+                    stopAlarm()
+                    AlarmService.stop(this)
+                    result.success(null)
+                }
+                "previewUri" -> {
+                    val uri = call.argument<String>("uri") ?: ""
+                    previewUri(uri)
+                    result.success(null)
+                }
+                "alarmMode" -> {
+                    setAlarmMode(call.argument<Boolean>("on") == true)
+                    result.success(null)
+                }
+                "pickCustom" -> pickCustomSound(result)
+                "pickSystemNotif" -> pickSystemNotifSound(result)
+                "clearCustom" -> {
+                    clearCustomSound()
+                    result.success(null)
+                }
+                "scheduleAlarm" -> {
+                    val id = call.argument<Int>("id") ?: 0
+                    val triggerAt = (call.argument<Number>("triggerAtMillis"))?.toLong() ?: 0L
+                    val payload = call.argument<String>("payload") ?: ""
+                    val sound = call.argument<String>("sound") ?: ""
+                    val customUri = call.argument<String>("customUri") ?: ""
+                    val vibrate = call.argument<Boolean>("vibrate") ?: true
+                    val ok = if (id != 0 && triggerAt > 0L) {
+                        AlarmScheduler.schedule(this, id, triggerAt, payload, sound, customUri, vibrate)
+                    } else false
+                    result.success(ok)
+                }
+                "cancelAlarm" -> {
+                    val id = call.argument<Int>("id") ?: 0
+                    if (id != 0) AlarmScheduler.cancel(this, id)
+                    result.success(null)
+                }
+                "cancelAllAlarms" -> {
+                    AlarmScheduler.cancelAll(this)
+                    result.success(null)
+                }
+                "getPendingAlarm" -> {
+                    val p = pendingAlarmPayload ?: AlarmService.getSavedPending(this)
+                    result.success(p)
+                }
+                "clearPendingAlarm" -> {
+                    pendingAlarmPayload = null
+                    AlarmService.clearSavedPending(this)
+                    result.success(null)
+                }
+                "getPermissionStatus" -> {
+                    result.success(permissionStatus())
+                }
+                "openExactAlarmSettings" -> {
+                    openExactAlarmSettings()
+                    result.success(null)
+                }
+                "openFullScreenSettings" -> {
+                    openFullScreenSettings()
+                    result.success(null)
+                }
+                "openOverlaySettings" -> {
+                    openOverlaySettings()
+                    result.success(null)
+                }
+                "openBatterySettings" -> {
+                    openBatterySettings()
+                    result.success(null)
+                }
+                "openAppSettings" -> {
+                    openAppDetailsSettings()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
+        }
     }
 
-    // ---- Nada alarm kustom dari file milik user ----
+    // ---- Status izin & pintasan cepat Android ----
 
-    /**
-     * Buka pemilih file audio. Hasilnya dikirim balik lewat
-     * [onActivityResult] sebagai nama file, atau `null` bila user batal.
-     */
+    private fun permissionStatus(): Map<String, Any> {
+        val notifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .areNotificationsEnabled()
+        }
+
+        val exactAlarm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+        } else {
+            true
+        }
+
+        val fullScreen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .canUseFullScreenIntent()
+        } else {
+            true
+        }
+
+        val overlay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Settings.canDrawOverlays(this)
+        } else {
+            true
+        }
+
+        val battery = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .isIgnoringBatteryOptimizations(packageName)
+        } else {
+            true
+        }
+
+        return mapOf(
+            "notifications" to notifications,
+            "exactAlarm" to exactAlarm,
+            "fullScreen" to fullScreen,
+            "overlay" to overlay,
+            "battery" to battery,
+            "sdk" to Build.VERSION.SDK_INT
+        )
+    }
+
+    private fun openExactAlarmSettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                return
+            }
+        } catch (_: Exception) {
+        }
+        openAppDetailsSettings()
+    }
+
+    private fun openFullScreenSettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                return
+            }
+        } catch (_: Exception) {
+        }
+        openAppDetailsSettings()
+    }
+
+    private fun openOverlaySettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                return
+            }
+        } catch (_: Exception) {
+        }
+        openAppDetailsSettings()
+    }
+
+    private fun openBatterySettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                return
+            }
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                return
+            } catch (_: Exception) {
+            }
+        }
+        openAppDetailsSettings()
+    }
+
+    private fun openAppDetailsSettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    // ---- Nada kustom dari file perangkat & Ringtone Picker sistem ----
+
     private fun pickCustomSound(result: MethodChannel.Result) {
-        if (pendingPick != null) {
-            result.error("busy", "Pemilih file masih terbuka.", null)
+        if (pendingPick != null || pendingSystemPick != null) {
+            result.error("busy", "Pemilih suara masih terbuka.", null)
             return
         }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -86,7 +314,65 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun pickSystemNotifSound(result: MethodChannel.Result) {
+        if (pendingPick != null || pendingSystemPick != null) {
+            result.error("busy", "Pemilih suara masih terbuka.", null)
+            return
+        }
+        val currentUriStr = getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
+            .getString(KEY_URI, null)
+        val existingUri = currentUriStr?.let {
+            try { Uri.parse(it) } catch (_: Exception) { null }
+        } ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Pilih Nada Notifikasi / Alarm")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+        }
+        pendingSystemPick = result
+        try {
+            startActivityForResult(intent, REQ_PICK_SYSTEM_SOUND)
+        } catch (e: Exception) {
+            pendingSystemPick = null
+            result.error("picker", e.message ?: "Tidak bisa membuka daftar nada HP.", null)
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_PICK_SYSTEM_SOUND) {
+            val result = pendingSystemPick
+            pendingSystemPick = null
+            if (result == null) return
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                result.success(null)
+                return
+            }
+            @Suppress("DEPRECATION")
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (uri == null) {
+                result.success(null)
+                return
+            }
+            val title = try {
+                RingtoneManager.getRingtone(this, uri)?.getTitle(this)?.trim()
+            } catch (_: Exception) {
+                null
+            }.orEmpty().ifEmpty { "Nada bawaan HP" }
+            getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_URI, uri.toString())
+                .apply()
+            result.success(mapOf("name" to title, "uri" to uri.toString()))
+            return
+        }
+
         if (requestCode != REQ_PICK_SOUND) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -96,14 +382,13 @@ class MainActivity : FlutterActivity() {
         val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
         if (result == null) return
         if (uri == null) {
-            // User menutup pemilih tanpa memilih file.
             result.success(null)
             return
         }
         Thread {
             try {
-                val name = importSound(uri)
-                runOnUiThread { result.success(name) }
+                val imported = importSound(uri)
+                runOnUiThread { result.success(imported) }
             } catch (e: Exception) {
                 val msg = e.message ?: "File audio tidak bisa dibaca."
                 runOnUiThread { result.error("import", msg, null) }
@@ -112,13 +397,14 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Salin file pilihan user ke penyimpanan app supaya tetap bisa diputar
-     * walau URI aslinya sementara. Nama file asli dikembalikan untuk
-     * ditampilkan di UI.
+     * Salin file pilihan user ke penyimpanan app (untuk alarm looping) DAN
+     * ekspor ke MediaStore Notifications (API 29+) / FileProvider (API < 29)
+     * agar notifikasi biasa juga bisa memutar nada pilihan user!
      */
-    private fun importSound(uri: Uri): String {
+    private fun importSound(uri: Uri): Map<String, String> {
         val displayName = queryDisplayName(uri)?.trim().orEmpty()
         val ext = extensionFor(uri, displayName)
+        val mime = mimeTypeFor(ext, contentResolver.getType(uri))
         val target = File(filesDir, "custom_ringtone.$ext")
         val temp = File(filesDir, "custom_ringtone.new")
         var copied = 0L
@@ -133,9 +419,7 @@ class MainActivity : FlutterActivity() {
                         if (n <= 0) break
                         copied += n
                         if (copied > MAX_CUSTOM_BYTES) {
-                            throw IllegalStateException(
-                                "File terlalu besar. Maksimal 25 MB."
-                            )
+                            throw IllegalStateException("File terlalu besar. Maksimal 25 MB.")
                         }
                         out.write(buf, 0, n)
                     }
@@ -145,18 +429,90 @@ class MainActivity : FlutterActivity() {
             if (copied == 0L) {
                 throw IllegalStateException("File audio kosong.")
             }
-            // Hapus nada lama, tetapi jangan hapus file sementara yang baru
-            // saja ditulis.
             clearCustomSound(except = temp.name)
             if (!temp.renameTo(target)) {
-                throw IllegalStateException("Gagal menyimpan nada alarm.")
+                throw IllegalStateException("Gagal menyimpan nada audio.")
             }
         } catch (e: Exception) {
             temp.delete()
             throw e
         }
-        if (displayName.isNotEmpty()) return displayName
-        return target.name
+
+        val notifUri = publishNotificationUri(target, ext, mime)
+        if (notifUri.isNotEmpty()) {
+            getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_URI, notifUri)
+                .apply()
+        }
+
+        val name = if (displayName.isNotEmpty()) displayName else target.name
+        return mapOf("name" to name, "uri" to notifUri)
+    }
+
+    private fun publishNotificationUri(file: File, ext: String, mime: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                // Hapus entri lama milik app agar MediaStore tidak menumpuk
+                val prev = getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
+                    .getString(KEY_URI, null)
+                if (!prev.isNullOrEmpty() && prev.startsWith("content://media/")) {
+                    try {
+                        contentResolver.delete(Uri.parse(prev), null, null)
+                    } catch (_: Exception) {
+                    }
+                }
+                val fileName = "sv_notif_${System.currentTimeMillis()}.$ext"
+                val values = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Audio.Media.MIME_TYPE, mime)
+                    put(
+                        MediaStore.Audio.Media.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_NOTIFICATIONS}/SelfVolta"
+                    )
+                    put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
+                    put(MediaStore.Audio.Media.IS_ALARM, 1)
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val inserted = contentResolver.insert(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    values
+                )
+                if (inserted != null) {
+                    contentResolver.openOutputStream(inserted)?.use { out ->
+                        FileInputStream(file).use { src ->
+                            src.copyTo(out)
+                        }
+                    }
+                    val readyValues = ContentValues().apply {
+                        put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    }
+                    contentResolver.update(inserted, readyValues, null, null)
+                    return inserted.toString()
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return try {
+            val fpUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            grantUriPermission("com.android.systemui", fpUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            grantUriPermission("android", fpUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            fpUri.toString()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun mimeTypeFor(ext: String, detected: String?): String {
+        if (!detected.isNullOrBlank() && detected.startsWith("audio/")) return detected
+        return when (ext) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "ogg" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "flac" -> "audio/flac"
+            else -> "audio/mpeg"
+        }
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -188,11 +544,10 @@ class MainActivity : FlutterActivity() {
             "audio/ogg" -> "ogg"
             "audio/wav", "audio/x-wav", "audio/wave" -> "wav"
             "audio/flac", "audio/x-flac" -> "flac"
-            else -> "audio"
+            else -> "mp3"
         }
     }
 
-    /** File nada kustom yang tersimpan, atau `null` bila belum ada. */
     private fun customSoundFile(): File? {
         return try {
             filesDir.listFiles()?.firstOrNull {
@@ -213,6 +568,17 @@ class MainActivity : FlutterActivity() {
                     it.delete()
                 }
             }
+            if (except == null) {
+                val sp = getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
+                val prev = sp.getString(KEY_URI, null)
+                if (!prev.isNullOrEmpty() && prev.startsWith("content://media/")) {
+                    try {
+                        contentResolver.delete(Uri.parse(prev), null, null)
+                    } catch (_: Exception) {
+                    }
+                }
+                sp.edit().remove(KEY_URI).apply()
+            }
         } catch (_: Exception) {
         }
     }
@@ -222,6 +588,9 @@ class MainActivity : FlutterActivity() {
             "ding" -> R.raw.notif_ding
             "chime" -> R.raw.notif_chime
             "lembut" -> R.raw.notif_lembut
+            "kristal" -> R.raw.notif_kristal
+            "pagi" -> R.raw.notif_pagi
+            "tegas" -> R.raw.notif_tegas
             else -> 0
         }
         if (res != 0) return Uri.parse("android.resource://$packageName/$res")
@@ -229,7 +598,39 @@ class MainActivity : FlutterActivity() {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
     }
 
-    private fun startAlarm(sound: String) {
+    private fun previewUri(uriStr: String) {
+        stopPlayer()
+        try {
+            val mp = MediaPlayer()
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            if (uriStr.isNotEmpty()) {
+                mp.setDataSource(this, Uri.parse(uriStr))
+            } else {
+                val file = customSoundFile()
+                if (file != null) {
+                    mp.setDataSource(file.absolutePath)
+                } else {
+                    val fallback = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                        ?: return
+                    mp.setDataSource(this, fallback)
+                }
+            }
+            mp.isLooping = false
+            mp.setOnCompletionListener { stopPlayer() }
+            mp.prepare()
+            mp.start()
+            player = mp
+        } catch (_: Exception) {
+            stopPlayer()
+        }
+    }
+
+    private fun startAlarm(sound: String, customUri: String) {
         stopPlayer()
         try {
             val mp = MediaPlayer()
@@ -239,24 +640,27 @@ class MainActivity : FlutterActivity() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
-            if (sound == "kustom") {
-                // Nada pilihan user dari file HP; fallback ke nada alarm
-                // bawaan bila file sudah tidak ada.
-                val file = customSoundFile()
-                if (file != null) {
-                    mp.setDataSource(file.absolutePath)
-                } else {
-                    val fallback = RingtoneManager.getDefaultUri(
-                        RingtoneManager.TYPE_ALARM
-                    ) ?: RingtoneManager.getDefaultUri(
-                        RingtoneManager.TYPE_NOTIFICATION
-                    ) ?: return
-                    mp.setDataSource(this, fallback)
-                }
-            } else {
-                val uri = soundUri(sound) ?: return
-                mp.setDataSource(this, uri)
+            var sourceSet = false
+            val file = customSoundFile()
+            if ((sound == "kustom" || (sound.isEmpty() && file != null)) && file != null) {
+                mp.setDataSource(file.absolutePath)
+                sourceSet = true
             }
+            if (!sourceSet && (sound == "kustom" || sound == "hp") && customUri.isNotEmpty()) {
+                try {
+                    mp.setDataSource(this, Uri.parse(customUri))
+                    sourceSet = true
+                } catch (_: Exception) {
+                }
+            }
+            if (!sourceSet) {
+                val uri = soundUri(sound)
+                if (uri != null) {
+                    mp.setDataSource(this, uri)
+                    sourceSet = true
+                }
+            }
+            if (!sourceSet) return
             mp.isLooping = true
             mp.prepare()
             mp.start()
@@ -283,6 +687,11 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 setShowWhenLocked(true)
                 setTurnScreenOn(true)
+                try {
+                    val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                    km.requestDismissKeyguard(this, null)
+                } catch (_: Exception) {
+                }
             } else {
                 @Suppress("DEPRECATION")
                 window.addFlags(
@@ -338,6 +747,8 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         pendingPick?.let { it.error("canceled", "Pemilih file ditutup.", null) }
         pendingPick = null
+        pendingSystemPick?.let { it.error("canceled", "Pemilih nada ditutup.", null) }
+        pendingSystemPick = null
         stopAlarm()
         super.onDestroy()
     }

@@ -1,9 +1,5 @@
-// Layanan notifikasi sistem untuk pengingat To-Do (flutter_local_notifications).
-// Target utama Android (rilis APK). Di web/desktop layanan ini nonaktif dan
-// pengingat dijalankan sebagai banner in-app, sehingga aplikasi tetap utuh.
-//
-// Catatan: receiver/reschedule plugin digabung otomatis lewat manifest
-// merger, jadi dari sisi app hanya perlu menambah uses-permission.
+// Layanan notifikasi sistem untuk pengingat To-Do (flutter_local_notifications)
+// dan sinkronisasi alarm layar penuh native (AlarmAudio / AlarmService).
 
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -14,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'alarm_audio.dart';
+
 class TodoNotif {
   static final _plugin = FlutterLocalNotificationsPlugin();
 
@@ -23,21 +21,34 @@ class TodoNotif {
   /// Izin POST_NOTIFICATIONS sudah diberikan user.
   static bool granted = false;
 
-  /// Pilihan nada dering user: 'sistem' | 'ding' | 'chime' | 'lembut'.
-  /// Default 'sistem' = nada notifikasi bawaan HP (tidak ada aset dibundel
-  /// yang dipaksakan sebelum user memilih).
+  /// Pilihan nada dering user:
+  /// 'sistem' | 'ding' | 'chime' | 'lembut' | 'kristal' | 'pagi' | 'tegas' | 'kustom' | 'hp'
   static String sound = 'sistem';
 
-  /// Getar saat notifikasi muncul (mengikuti pola bawaan Android).
+  /// URI audio kustom / nada bawaan HP untuk notifikasi biasa.
+  static String customSoundUri = '';
+
+  /// Generasi kanal kustom: bertambah setiap kali file/URI kustom diganti
+  /// supaya Android membuat kanal baru dengan suara terbaru.
+  static int customChannelGen = 0;
+
+  /// Getar saat notifikasi muncul.
   static bool vibrate = true;
 
-  /// Dipanggil saat user mengetuk notifikasi / alarm layar penuh.
+  /// Dipanggil saat user mengetuk notifikasi.
   static void Function(String payload)? onPayload;
 
   /// Dipanggil setiap kali setelan notifikasi berubah / setelah load.
-  static void configure({required String sound, required bool vibrate}) {
+  static void configure({
+    required String sound,
+    required bool vibrate,
+    String? customUri,
+    int? channelGen,
+  }) {
     TodoNotif.sound = sound;
     TodoNotif.vibrate = vibrate;
+    if (customUri != null) TodoNotif.customSoundUri = customUri;
+    if (channelGen != null) TodoNotif.customChannelGen = channelGen;
   }
 
   /// Inisialisasi: panggil satu kali di `main()`.
@@ -57,9 +68,6 @@ class TodoNotif {
           }
         },
       );
-      // Catatan: izin "alarm presisi" TIDAK diminta di sini. Memintanya
-      // membuka halaman Setelan sistem; itu hanya dilakukan saat user
-      // menekan tombol izin (requestPermission), bukan tiap app dibuka.
       granted =
           await _plugin
               .resolvePlatformSpecificImplementation<
@@ -89,29 +97,39 @@ class TodoNotif {
   static String soundFor(String taskSound) =>
       notifSoundKeys.contains(taskSound) ? taskSound : sound;
 
-  static const notifSoundKeys = ['sistem', 'ding', 'chime', 'lembut'];
+  static const notifSoundKeys = [
+    'sistem',
+    'ding',
+    'chime',
+    'lembut',
+    'kristal',
+    'pagi',
+    'tegas',
+    'kustom',
+    'hp',
+  ];
 
   static String soundLabel(String key) => switch (key) {
     'ding' => 'Ding',
     'chime' => 'Chime',
     'lembut' => 'Lembut',
+    'kristal' => 'Kristal',
+    'pagi' => 'Pagi cerah',
+    'tegas' => 'Tegas',
+    'kustom' => 'Audio kustom',
+    'hp' => 'Nada dari HP',
     _ => 'Nada sistem',
   };
 
-  /// Pilih zona waktu: nama baku dari OS bila dikenal, kalau tidak
-  /// cocokkan zona Indonesia dengan offset perangkat (agar jam
-  /// pengingat tidak meleset lintas zona WIB/WITA/WIT).
   static String _pickZone() {
     const candidates = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'];
-    // 1) Nama baku dari OS (mis. "Asia/Jakarta").
     try {
       final name = DateTime.now().timeZoneName;
       if (name.contains('/')) {
-        tz.getLocation(name); // melempar bila tidak dikenal
+        tz.getLocation(name);
         return name;
       }
     } catch (_) {}
-    // 2) Cocokkan kandidat Indonesia berdasarkan offset perangkat.
     final devOffset = DateTime.now().timeZoneOffset;
     for (final c in candidates) {
       try {
@@ -122,8 +140,7 @@ class TodoNotif {
     return 'Asia/Jakarta';
   }
 
-  /// Minta izin notifikasi (dipanggil dari tombol penjelasan di sheet
-  /// To-Do — user-initiated, bukan saat app menyala otomatis).
+  /// Minta izin notifikasi & alarm presisi.
   static Future<bool> requestPermission() async {
     if (!ready) return false;
     try {
@@ -142,8 +159,7 @@ class TodoNotif {
     return granted;
   }
 
-  /// Minta izin Android 14+ agar alarm boleh membuka layar penuh dari
-  /// lockscreen. `null` = perangkat/versi tidak membutuhkan izin.
+  /// Minta izin Android 14+ agar alarm boleh membuka layar penuh dari lockscreen.
   static Future<bool?> requestFullScreenPermission() async {
     if (!ready) return null;
     try {
@@ -157,9 +173,7 @@ class TodoNotif {
     }
   }
 
-  /// Minta izin SEKALI saat app pertama kali dibuka. Bila user pernah
-  /// menolak, jangan menagih lagi tiap app dibuka (bisa dibuka manual dari
-  /// sheet To-Do / Pengingat Latihan).
+  /// Minta izin notifikasi SEKALI saat app pertama kali dibuka.
   static Future<bool> ensurePermissionOnce() async {
     if (!ready) return false;
     if (granted) return true;
@@ -173,12 +187,14 @@ class TodoNotif {
 
   static const _askedKey = 'notif_izin_diminta_v1';
 
-  /// Id notifikasi pengingat latihan: satu slot per hari (Senin..Minggu).
   static const int _workoutIdBase = 700000000;
 
-  /// Sinkronkan jadwal pengingat satu tugas: batalkan jadwal lama lalu
-  /// jadwal ulang bila memenuhi syarat (belum selesai, pengingat aktif,
-  /// ada jam, dan waktunya masih di depan).
+  /// Sinkronkan jadwal pengingat satu tugas:
+  /// - Jika `alarm == true`, jadwalkan lewat jalur native `AlarmScheduler`
+  ///   (`AlarmManager.setAlarmClock` -> `AlarmService`) agar suara looping
+  ///   & layar penuh langsung tampil tanpa perlu klik notifikasi.
+  /// - Jika `alarm == false`, jadwalkan notifikasi biasa via plugin dengan
+  ///   nada pilihan user (termasuk audio kustom dari HP!).
   static Future<void> sync({
     required int id,
     required String title,
@@ -191,15 +207,15 @@ class TodoNotif {
     bool alarm = false,
     String repeat = '',
   }) async {
-    if (!ready) return;
+    if (!ready && !alarm) return;
     final nid = id % 2147483647;
     await _safeCancel(nid);
+    await AlarmAudio.cancelNativeAlarm(nid);
     if (done || !reminder || timeMin < 0 || dateKey.length < 10) return;
+
     final when = _dateAt(dateKey, timeMin);
     if (when == null || !when.isAfter(tz.TZDateTime.now(tz.local))) return;
-    final body = note.isEmpty
-        ? 'Tugas to-do SELF VOLTA menunggu selesai.'
-        : note;
+
     final payload = jsonEncode({
       'id': id,
       't': title,
@@ -209,7 +225,32 @@ class TodoNotif {
       'a': alarm,
       'rep': repeat,
     });
-    // Alarm presisi dulu; bila ditolak OS → fallback inexact.
+
+    if (alarm) {
+      final effective = soundFor(sound);
+      final triggerDt = DateTime(
+        when.year,
+        when.month,
+        when.day,
+        when.hour,
+        when.minute,
+      );
+      final scheduled = await AlarmAudio.scheduleNativeAlarm(
+        id: nid,
+        triggerAt: triggerDt,
+        payload: payload,
+        sound: effective,
+        customUri: customSoundUri,
+        vibrate: vibrate,
+      );
+      if (scheduled) return;
+      // Fallback ke flutter_local_notifications hanya bila native gagal.
+    }
+
+    if (!ready) return;
+    final body = note.isEmpty
+        ? 'Tugas to-do SELF VOLTA menunggu selesai.'
+        : note;
     try {
       await _schedule(
         nid,
@@ -239,7 +280,7 @@ class TodoNotif {
 
   /// Notifikasi percobaan (tombol "Tes nada"): memakai kanal yang sama
   /// dengan pengingat asli, jadi user mendengar nada yang benar-benar
-  /// akan dipakai.
+  /// akan dipakai (termasuk audio kustom & nada dari HP).
   static Future<void> showTest({String sound = ''}) async {
     if (!ready) return;
     try {
@@ -258,20 +299,21 @@ class TodoNotif {
   }
 
   static Future<void> cancel(int id) async {
+    final nid = id % 2147483647;
+    await AlarmAudio.cancelNativeAlarm(nid);
     if (!ready) return;
-    await _safeCancel(id % 2147483647);
+    await _safeCancel(nid);
   }
 
   static Future<void> cancelAll() async {
+    await AlarmAudio.cancelAllNativeAlarms();
     if (!ready) return;
     try {
       await _plugin.cancelAll();
     } catch (_) {}
   }
 
-  /// Pengingat latihan mingguan sesuai jadwal pilihan user (bisa >1 hari).
-  /// Setiap hari memakai id tetap supaya sinkronisasi ulang tidak
-  /// menumpuk notifikasi ganda.
+  /// Pengingat latihan mingguan sesuai jadwal pilihan user.
   static Future<void> syncWorkout({
     required bool on,
     required Set<int> days,
@@ -310,34 +352,38 @@ class TodoNotif {
     }
   }
 
-  /// Id khusus notifikasi uji terjadwal (jangan bertabrakan dengan id tugas
-  /// maupun id pengingat latihan 700000001..700000007).
   static const int _testId = 710000099;
 
-  /// Notifikasi uji **terjadwal** (default 10 detik lagi).
-  ///
-  /// Bedanya dengan [showTest]: `show()` langsung menampilkan notifikasi dari
-  /// proses app, sedangkan jalur ini benar-benar memakai AlarmManager → kalau
-  /// receiver di AndroidManifest hilang, yang ini tidak akan pernah muncul.
-  /// Jadi tombol ini adalah cara tercepat memastikan pengingat benar-benar
-  /// bekerja di HP. Uji ini sengaja memakai jalur alarm layar penuh agar
-  /// perilaku yang diuji sama dengan alarm tugas sesungguhnya.
+  /// Tes alarm layar penuh terjadwal (default 10 detik lagi) memakai jalur
+  /// native AlarmManager.setAlarmClock -> AlarmService looping + layar penuh.
   static Future<bool> scheduleTest({int seconds = 10}) async {
-    if (!ready) return false;
-    const title = 'Tes alarm SELF VOLTA';
-    const body = 'Geser "Selesaikan" untuk menghentikan alarm percobaan ini.';
-    final when = tz.TZDateTime.now(tz.local).add(Duration(seconds: seconds));
+    final triggerDt = DateTime.now().add(Duration(seconds: seconds));
     final payload = jsonEncode({
       'id': _testId,
       't': 'Alarm percobaan',
       'd':
-          '${when.year}-${when.month.toString().padLeft(2, '0')}-'
-          '${when.day.toString().padLeft(2, '0')}',
-      'tm': when.hour * 60 + when.minute,
-      's': '',
+          '${triggerDt.year}-${triggerDt.month.toString().padLeft(2, '0')}-'
+          '${triggerDt.day.toString().padLeft(2, '0')}',
+      'tm': triggerDt.hour * 60 + triggerDt.minute,
+      's': sound,
       'a': true,
       'rep': '',
     });
+
+    final nativeOk = await AlarmAudio.scheduleNativeAlarm(
+      id: _testId,
+      triggerAt: triggerDt,
+      payload: payload,
+      sound: sound,
+      customUri: customSoundUri,
+      vibrate: vibrate,
+    );
+    if (nativeOk) return true;
+
+    if (!ready) return false;
+    const title = 'Tes alarm SELF VOLTA';
+    const body = 'Geser "Selesaikan" untuk menghentikan alarm percobaan ini.';
+    final when = tz.TZDateTime.now(tz.local).add(Duration(seconds: seconds));
     try {
       await _plugin.zonedSchedule(
         _testId,
@@ -356,34 +402,12 @@ class TodoNotif {
       );
       return true;
     } catch (_) {
-      // Izin "Alarm & pengingat" ditolak → pakai alarm tidak presisi.
-      try {
-        await _plugin.zonedSchedule(
-          _testId,
-          title,
-          body,
-          when,
-          _details(
-            kind: 'alarm',
-            channelName: 'Alarm To-Do',
-            channelDesc: 'Alarm layar penuh SELF VOLTA',
-            body: body,
-            alarm: true,
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: payload,
-        );
-        return true;
-      } catch (_) {
-        return false;
-      }
+      return false;
     }
   }
 
   // ---- internal ----
 
-  /// Kemunculan berikutnya untuk `weekday` (1=Senin..7=Minggu) pada jam
-  /// `timeMin` menit setelah tengah malam waktu lokal.
   static tz.TZDateTime? _nextWeekday(int weekday, int timeMin) {
     final now = tz.TZDateTime.now(tz.local);
     var d = tz.TZDateTime(
@@ -396,7 +420,6 @@ class TodoNotif {
     );
     for (var i = 0; i < 8; i++) {
       if (d.weekday == weekday && d.isAfter(now)) return d;
-      // Konstruksi ulang (bukan add Duration) supaya jam tetap sama.
       d = tz.TZDateTime(
         tz.local,
         d.year,
@@ -409,7 +432,6 @@ class TodoNotif {
     return null;
   }
 
-  /// Jadwal berulang tiap minggu pada hari & jam yang sama.
   static Future<void> _scheduleWeekly(
     int nid,
     String title,
@@ -484,16 +506,12 @@ class TodoNotif {
     );
   }
 
-  /// Sidik setelan kanal. Android mengunci **nada** dan **getar** sebuah kanal
-  /// begitu kanal itu dibuat, jadi keduanya harus masuk ke id kanal; kanal baru
-  /// otomatis tercipta saat user mengganti salah satunya.
   static String _channelKey(String soundKey) {
     final s = soundFor(soundKey);
-    return '${s}_${vibrate ? 'getar' : 'senyap'}';
+    final customTag = (s == 'kustom' || s == 'hp') ? '_g$customChannelGen' : '';
+    return '$s${customTag}_${vibrate ? 'getar' : 'senyap'}';
   }
 
-  /// Detail notifikasi Android. Nada & getar mengikuti setelan user atau
-  /// nada khusus tugas. Alarm memakai jalur layar penuh + kategori alarm.
   static NotificationDetails _details({
     required String kind, // 'todo' | 'latihan'
     required String channelName,
@@ -503,23 +521,34 @@ class TodoNotif {
     bool alarm = false,
   }) {
     final effective = soundFor(soundKey);
-    final soundRes = switch (effective) {
-      'ding' => 'notif_ding',
-      'chime' => 'notif_chime',
-      'lembut' => 'notif_lembut',
-      _ => null,
-    };
+    AndroidNotificationSound? androidSound;
+    if ((effective == 'kustom' || effective == 'hp') &&
+        customSoundUri.isNotEmpty) {
+      androidSound = UriAndroidNotificationSound(customSoundUri);
+    } else {
+      final soundRes = switch (effective) {
+        'ding' => 'notif_ding',
+        'chime' => 'notif_chime',
+        'lembut' => 'notif_lembut',
+        'kristal' => 'notif_kristal',
+        'pagi' => 'notif_pagi',
+        'tegas' => 'notif_tegas',
+        _ => null,
+      };
+      if (soundRes != null) {
+        androidSound = RawResourceAndroidNotificationSound(soundRes);
+      }
+    }
+
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        '${kind}_${_channelKey(soundKey)}_v3',
+        '${kind}_${_channelKey(soundKey)}_v4',
         channelName,
         channelDescription: channelDesc,
         importance: Importance.high,
         priority: Priority.high,
         playSound: true,
-        sound: soundRes == null
-            ? null
-            : RawResourceAndroidNotificationSound(soundRes),
+        sound: androidSound,
         enableVibration: vibrate,
         category: alarm
             ? AndroidNotificationCategory.alarm

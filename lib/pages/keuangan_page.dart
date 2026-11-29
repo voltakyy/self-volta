@@ -1431,7 +1431,7 @@ class _TxnInputState extends State<_TxnInput> {
         const SizedBox(height: 10),
         TextField(
           controller: ket,
-          decoration: deco('Keterangan', hint: 'Mis. belanja pasar'),
+          decoration: deco('Keterangan (Opsional)', hint: 'Mis. belanja pasar'),
         ),
         if (!isMasuk) ...[
           const SizedBox(height: 10),
@@ -2445,9 +2445,10 @@ class _MoneyDayInputState extends State<_MoneyDayInput> {
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration deco(String label, {String? prefix}) {
+    InputDecoration deco(String label, {String? prefix, String? hint}) {
       return InputDecoration(
         labelText: label,
+        hintText: hint,
         prefixText: prefix,
         filled: true,
         fillColor: _kCanvas,
@@ -2529,7 +2530,13 @@ class _MoneyDayInputState extends State<_MoneyDayInput> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(controller: ket, decoration: deco('Keterangan')),
+          TextField(
+            controller: ket,
+            decoration: deco(
+              'Keterangan (Opsional)',
+              hint: 'Mis. belanja pasar',
+            ),
+          ),
           const SizedBox(height: 10),
           TextField(
             controller: jml,

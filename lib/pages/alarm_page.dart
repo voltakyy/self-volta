@@ -120,6 +120,7 @@ class _AlarmPageState extends State<AlarmPage> {
     AlarmAudio.setAlarmMode(true);
     AlarmAudio.start(
       sound: AppState.I.hasCustomAlarm ? 'kustom' : widget.data.sound,
+      customUri: AppState.I.notifCustomUri,
     );
   }
 
@@ -127,6 +128,7 @@ class _AlarmPageState extends State<AlarmPage> {
   void dispose() {
     _clock?.cancel();
     AlarmAudio.stop();
+    AlarmAudio.clearPendingAlarm();
     AlarmAudio.setAlarmMode(false);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();

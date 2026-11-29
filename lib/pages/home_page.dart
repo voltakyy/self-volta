@@ -2273,7 +2273,7 @@ class _HomePageState extends State<HomePage>
                       fontSize: 13,
                       color: _navy,
                     ),
-                    decoration: _expenseField('Keterangan (opsional)'),
+                    decoration: _expenseField('Keterangan (Opsional)'),
                   ),
                   const SizedBox(height: 10),
                   Wrap(

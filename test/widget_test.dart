@@ -302,7 +302,7 @@ void main() {
       matching: find.widgetWithText(TextField, label),
     );
     // Jalur keluar (default segmen): catat belanja 12000.
-    await tester.enterText(sheetField('Keterangan'), 'Jajan sheet');
+    await tester.enterText(sheetField('Keterangan (Opsional)'), 'Jajan sheet');
     await tester.enterText(sheetField('Jumlah Rp'), '12000');
     await tester.tap(
       find.descendant(of: sheet, matching: find.text('Simpan ke tgl 15')),
@@ -333,7 +333,7 @@ void main() {
     }
     await tester.tap(segMasuk);
     await tester.pumpAndSettle();
-    await tester.enterText(sheetField('Keterangan'), 'Gaji sheet');
+    await tester.enterText(sheetField('Keterangan (Opsional)'), 'Gaji sheet');
     await tester.enterText(sheetField('Jumlah Rp'), '50000');
     await tester.tap(
       find.descendant(of: sheet, matching: find.text('Simpan ke tgl 15')),

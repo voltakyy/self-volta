@@ -9,6 +9,7 @@ import '../services/todo_notifications.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../widgets/permission_onboarding_sheet.dart';
 import 'air_page.dart';
 import 'booster_page.dart';
 import 'buat_page.dart';
@@ -69,10 +70,22 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
     );
-    // Fase 1.3: beri tahu pengguna bila data rusak/pulih saat load.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _showLoadRecoveryDialog(),
-    );
+    // Fase 1.3: beri tahu pengguna bila data rusak/pulih saat load, lalu
+    // cek apakah izin perangkat (alarm penuh, notifikasi, overlay, baterai)
+    // perlu disetujui di awal.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (AppState.I.loadRecovery != null) {
+        _showLoadRecoveryDialog();
+      } else {
+        unawaited(
+          Future<void>.delayed(const Duration(milliseconds: 450), () {
+            if (mounted) {
+              unawaited(maybeShowDevicePermissionOnboarding(context));
+            }
+          }),
+        );
+      }
+    });
   }
 
   /// Dialog sekali-tampil setelah `load()` menemukan data rusak.

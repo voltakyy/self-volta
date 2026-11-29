@@ -1,9 +1,7 @@
-// Kartu nada alarm kustom: pilih file audio milik user, dengar contoh, dan
-// hapus. File aslinya disalin ke penyimpanan app oleh Android asli, jadi
-// tetap bisa diputar walau file asli dipindah/dihapus dari HP.
-//
-// Catatan penting: nada ini hanya untuk alarm layar penuh. Notifikasi biasa
-// memakai kanal Android yang nadanya dikunci saat kanal dibuat.
+// Kartu nada audio kustom: pilih file audio milik user dari HP, dengar
+// contoh, dan hapus. File disalin ke penyimpanan app (untuk alarm looping)
+// sekaligus diekspor ke MediaStore/FileProvider agar bisa dipakai juga oleh
+// notifikasi biasa!
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +15,15 @@ class CustomAlarmCard extends StatefulWidget {
   /// Tampilkan versi lebih rapat (dipakai di sheet yang sudah panjang).
   final bool dense;
 
-  const CustomAlarmCard({super.key, this.dense = false});
+  /// Bila true, memilih file audio langsung mengaktifkannya juga sebagai
+  /// nada notifikasi biasa (bukan hanya alarm penuh).
+  final bool activateNotifOnPick;
+
+  const CustomAlarmCard({
+    super.key,
+    this.dense = false,
+    this.activateNotifOnPick = true,
+  });
 
   @override
   State<CustomAlarmCard> createState() => _CustomAlarmCardState();
@@ -47,11 +53,19 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
     iosTapBuzz();
     setState(() => _busy = true);
     try {
-      final name = await AlarmAudio.pickCustom();
-      if (name == null || name.trim().isEmpty) return;
-      await AppState.I.setCustomAlarmName(name);
+      final res = await AlarmAudio.pickCustomAudio();
+      if (res == null) return;
+      await AppState.I.setCustomAlarmAudio(
+        res.name,
+        uri: res.uri,
+        activateForNotif: widget.activateNotifOnPick,
+      );
       if (!mounted) return;
-      _toast('Nada alarm disimpan: ${name.trim()}');
+      _toast(
+        widget.activateNotifOnPick
+            ? 'Nada kustom aktif untuk Notifikasi & Alarm: ${res.name}'
+            : 'Nada alarm disimpan: ${res.name}',
+      );
     } on PlatformException catch (e) {
       if (!mounted) return;
       _toast(e.message ?? 'File audio tidak bisa dipakai.', error: true);
@@ -71,7 +85,7 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
         backgroundColor: Star.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          'Hapus nada kustom?',
+          'Hapus audio kustom?',
           style: TextStyle(
             fontFamily: 'Manrope',
             fontSize: 16,
@@ -80,7 +94,7 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
           ),
         ),
         content: const Text(
-          'Alarm layar penuh akan kembali memakai nada alarm bawaan HP.',
+          'Alarm & notifikasi kustom akan kembali memakai nada bawaan HP.',
           style: TextStyle(
             fontFamily: 'Manrope',
             fontSize: 12.5,
@@ -116,13 +130,13 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
     );
     if (ok != true) return;
     await AppState.I.clearCustomAlarm();
-    _toast('Nada kustom dihapus.');
+    _toast('Audio kustom dihapus.');
   }
 
   void _preview() {
     iosTapBuzz();
-    AlarmAudio.previewCustom();
-    _toast('Memutar contoh nada kustom ±6 detik.');
+    AlarmAudio.previewCustom(uri: AppState.I.notifCustomUri);
+    _toast('Memutar contoh audio kustom ±6 detik.');
   }
 
   @override
@@ -166,7 +180,7 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          has ? name : 'Belum ada audio pilihanmu',
+                          has ? name : 'Belum ada audio dari HP',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -179,8 +193,8 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
                         const SizedBox(height: 2),
                         Text(
                           has
-                              ? 'Dipakai untuk alarm layar penuh'
-                              : 'MP3, WAV, M4A · maksimal 25 MB',
+                              ? 'Siap dipakai untuk Alarm Penuh & Notifikasi'
+                              : 'MP3, WAV, M4A, OGG dari perangkatmu · maks 25 MB',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -255,11 +269,9 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
                             color: Star.star,
                           ),
                         )
-                      : const Icon(Icons.upload_file_rounded, size: 17),
+                      : const Icon(Icons.folder_open_rounded, size: 17),
                   label: Text(
                     has ? 'Ganti audio dari HP' : 'Pilih audio dari HP',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),

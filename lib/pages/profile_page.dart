@@ -487,13 +487,13 @@ class ProfilePage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             // Legend sederhana
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
               children: [
                 _chartLegend(Star.star, '≥ 80%'),
-                const SizedBox(width: 12),
                 _chartLegend(Star.nebula, '40–79%'),
-                const SizedBox(width: 12),
                 _chartLegend(Star.sunken, 'Belum ada'),
               ],
             ),

@@ -10,10 +10,13 @@
 
 import 'package:flutter/material.dart';
 
+import '../services/alarm_audio.dart';
 import '../services/todo_notifications.dart';
 import '../store.dart';
 import '../widgets.dart';
 import '../widgets/custom_alarm_card.dart';
+import '../widgets/permission_onboarding_sheet.dart';
+import '../widgets/sv_time_picker.dart';
 import 'notif_settings_sheet.dart';
 import '../theme.dart';
 
@@ -1214,13 +1217,15 @@ class _TaskCard extends StatelessWidget {
           child: InkWell(
             onTap: onOpen,
             borderRadius: BorderRadius.circular(18),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Garis aksen kiri – rounded sesuai card corner kiri
-                  Container(
-                    width: 4,
+            child: Stack(
+              children: [
+                // Garis aksen kiri – membentang penuh tanpa IntrinsicHeight
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 4,
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: accentColor,
                       borderRadius: const BorderRadius.only(
@@ -1229,162 +1234,174 @@ class _TaskCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // Kolom jam.
-                  SizedBox(
-                    width: 64,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 12, 4, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              t.timeMin < 0 ? '—' : timeLabel(t.timeMin),
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: done
-                                    ? Star.mut
-                                    : (overdue ? TodoPal.coral : TodoPal.ink),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            t.timeMin < 0 ? 'tanpa jam' : zoneOf(t.timeMin),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 9.5,
-                              color: TodoPal.ter,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // Isi.
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(2, 11, 4, 11),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.title,
-                            style: titleStyle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (t.note.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            ExpandableNoteText(
-                              text: t.note,
-                              maxLines: 2,
-                              readMoreColor: TodoPal.mintDeep,
-                              style: const TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 11.5,
-                                height: 1.35,
-                                color: TodoPal.sec,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 5,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Kolom jam.
+                      SizedBox(
+                        width: 64,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 12, 4, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _miniChip(
-                                t.cat,
-                                todoCatIcon(t.cat),
-                                TodoPal.mintDeep,
-                                TodoPal.mintSoft,
-                              ),
-                              if (t.pri > 0)
-                                _miniChip(
-                                  t.pri == 2 ? 'Penting' : 'Sedang',
-                                  t.pri == 2
-                                      ? Icons.flag_rounded
-                                      : Icons.flag_outlined,
-                                  t.pri == 2 ? TodoPal.coral : TodoPal.amber,
-                                  t.pri == 2
-                                      ? TodoPal.coralSoft
-                                      : TodoPal.amberSoft,
-                                ),
-                              if (t.xp > 0)
-                                _miniChip(
-                                  '+${t.xp} XP',
-                                  Icons.bolt_rounded,
-                                  TodoPal.mintDeep,
-                                  TodoPal.mintSoft,
-                                ),
-                              if (t.reminder && t.timeMin >= 0 && !t.done)
-                                InkWell(
-                                  onTap: onNotif,
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(2),
-                                    child: Icon(
-                                      Icons.notifications_active_rounded,
-                                      size: 13,
-                                      color: TodoPal.mintDeep,
-                                    ),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  t.timeMin < 0 ? '—' : timeLabel(t.timeMin),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: done
+                                        ? Star.mut
+                                        : (overdue
+                                              ? TodoPal.coral
+                                              : TodoPal.ink),
                                   ),
                                 ),
-                              if (overdue && !t.done)
-                                _miniChip(
-                                  'Telat',
-                                  Icons.schedule_rounded,
-                                  TodoPal.coral,
-                                  TodoPal.coralSoft,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                t.timeMin < 0 ? 'tanpa jam' : zoneOf(t.timeMin),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'Manrope',
+                                  fontSize: 9.5,
+                                  color: TodoPal.ter,
                                 ),
+                              ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // Check target 44dp.
-                  InkWell(
-                    onTap: () => onCheck(done),
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      width: 46,
-                      height: 46,
-                      child: Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: done ? TodoPal.mint : Colors.transparent,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(
-                              color: done ? TodoPal.mint : TodoPal.overlay,
-                              width: 2,
-                            ),
-                          ),
-                          child: done
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  color: Star.onAccent,
-                                  size: 15,
-                                )
-                              : null,
                         ),
                       ),
-                    ),
+                      // Isi.
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 13, 6, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t.title,
+                                style: titleStyle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (t.note.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                ExpandableNoteText(
+                                  text: t.note,
+                                  maxLines: 2,
+                                  readMoreColor: TodoPal.mintDeep,
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11.5,
+                                    height: 1.35,
+                                    color: TodoPal.sec,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  _miniChip(
+                                    t.cat,
+                                    todoCatIcon(t.cat),
+                                    TodoPal.mintDeep,
+                                    TodoPal.mintSoft,
+                                  ),
+                                  if (t.pri > 0)
+                                    _miniChip(
+                                      t.pri == 2 ? 'Penting' : 'Sedang',
+                                      t.pri == 2
+                                          ? Icons.flag_rounded
+                                          : Icons.flag_outlined,
+                                      t.pri == 2
+                                          ? TodoPal.coral
+                                          : TodoPal.amber,
+                                      t.pri == 2
+                                          ? TodoPal.coralSoft
+                                          : TodoPal.amberSoft,
+                                    ),
+                                  if (t.xp > 0)
+                                    _miniChip(
+                                      '+${t.xp} XP',
+                                      Icons.bolt_rounded,
+                                      TodoPal.mintDeep,
+                                      TodoPal.mintSoft,
+                                    ),
+                                  if (t.reminder && t.timeMin >= 0 && !t.done)
+                                    InkWell(
+                                      onTap: onNotif,
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(2),
+                                        child: Icon(
+                                          Icons.notifications_active_rounded,
+                                          size: 13,
+                                          color: TodoPal.mintDeep,
+                                        ),
+                                      ),
+                                    ),
+                                  if (overdue && !t.done)
+                                    _miniChip(
+                                      'Telat',
+                                      Icons.schedule_rounded,
+                                      TodoPal.coral,
+                                      TodoPal.coralSoft,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Check target 44dp.
+                      InkWell(
+                        onTap: () => onCheck(done),
+                        borderRadius: BorderRadius.circular(14),
+                        child: SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Center(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOut,
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: done ? TodoPal.mint : Colors.transparent,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: done ? TodoPal.mint : TodoPal.overlay,
+                                  width: 2,
+                                ),
+                              ),
+                              child: done
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      color: Star.onAccent,
+                                      size: 15,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1394,22 +1411,22 @@ class _TaskCard extends StatelessWidget {
 
   static Widget _miniChip(String label, IconData icon, Color fg, Color bg) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
         border: Border.all(color: fg.withValues(alpha: .25), width: 0.8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 10.5, color: fg),
+          Icon(icon, size: 11, color: fg),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontFamily: 'Manrope',
-              fontSize: 10,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
               color: fg,
             ),
@@ -1631,8 +1648,9 @@ class _TodoEditorState extends State<_TodoEditor> {
   Future<void> _pickTime() async {
     final now = DateTime.now();
     final base = _timeMin ?? -1;
-    final picked = await showTimePicker(
+    final picked = await showSvTimePicker(
       context: context,
+      title: 'Pilih jam tugas & pengingat',
       initialTime: base >= 0
           ? TimeOfDay(hour: base ~/ 60, minute: base % 60)
           : TimeOfDay.fromDateTime(now),
@@ -2066,7 +2084,17 @@ class _TodoEditorState extends State<_TodoEditor> {
                       label: 'Ikuti setelan',
                       selected: _sound.isEmpty,
                     ),
-                    for (final s in const ['sistem', 'ding', 'chime', 'lembut'])
+                    for (final s in const [
+                      'sistem',
+                      'ding',
+                      'chime',
+                      'lembut',
+                      'kristal',
+                      'pagi',
+                      'tegas',
+                      'kustom',
+                      'hp',
+                    ])
                       _soundPill(
                         key: s,
                         label: TodoNotif.soundLabel(s),
@@ -2078,11 +2106,10 @@ class _TodoEditorState extends State<_TodoEditor> {
 
                 _label('Nada alarm kustom'),
                 const SizedBox(height: 7),
-                const CustomAlarmCard(dense: true),
+                const CustomAlarmCard(dense: true, activateNotifOnPick: false),
                 const SizedBox(height: 6),
                 const Text(
-                  'Berlaku untuk semua alarm layar penuh. Notifikasi biasa tetap '
-                  'memakai nada pengingat di atas.',
+                  'Berlaku untuk alarm layar penuh maupun tugas yang memilih "Audio kustom" dari perangkatmu.',
                   style: TextStyle(
                     fontFamily: 'Manrope',
                     fontSize: 10.5,
@@ -2092,8 +2119,13 @@ class _TodoEditorState extends State<_TodoEditor> {
                 ),
                 const SizedBox(height: 10),
 
+                if (_alarm && _timeMin != null)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: DevicePermissionsShortcutCard(),
+                  )
                 // Status izin notifikasi (hanya bila perlu).
-                if (TodoNotif.ready && !TodoNotif.granted)
+                else if (TodoNotif.ready && !TodoNotif.granted)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: InkWell(
@@ -2230,7 +2262,29 @@ class _TodoEditorState extends State<_TodoEditor> {
     required bool selected,
   }) {
     return InkWell(
-      onTap: () {
+      onTap: () async {
+        if (key == 'kustom' && !AppState.I.hasCustomAlarm) {
+          try {
+            final res = await AlarmAudio.pickCustomAudio();
+            if (res == null) return;
+            await AppState.I.setCustomAlarmAudio(
+              res.name,
+              uri: res.uri,
+              activateForNotif: false,
+            );
+          } catch (_) {
+            return;
+          }
+        } else if (key == 'hp' && !AppState.I.hasCustomSystemNotif) {
+          try {
+            final res = await AlarmAudio.pickSystemNotif();
+            if (res == null) return;
+            await AppState.I.setSystemNotifAudio(res.name, res.uri);
+          } catch (_) {
+            return;
+          }
+        }
+        if (!mounted) return;
         setState(() => _sound = key);
         TodoNotif.showTest(sound: key);
       },

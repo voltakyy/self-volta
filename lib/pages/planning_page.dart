@@ -3201,24 +3201,61 @@ class _PlanningPageState extends State<PlanningPage> {
             ],
           ),
           const SizedBox(height: 12),
-          // Ilustrasi foto menu paket aktif
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              height: 120,
-              width: double.infinity,
-              color: Star.sunken,
-              child: Image.asset(
-                'assets/images/paket_${activePola.k.toLowerCase()}.png',
-                fit: BoxFit.cover,
-                errorBuilder: (ctx, err, stack) => const Center(
-                  child: Icon(
-                    Icons.restaurant_rounded,
-                    color: Star.mut,
-                    size: 32,
+          // Ilustrasi foto menu paket aktif (box proporsional, BoxFit.contain agar utuh tanpa terpotong)
+          Container(
+            height: 196,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFF1F5F9), Color(0xFFFEF7EC)],
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Star.lineSoft),
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/paket_${activePola.k.toLowerCase()}.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (ctx, err, stack) => const Center(
+                      child: Icon(
+                        Icons.restaurant_rounded,
+                        color: Star.mut,
+                        size: 36,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Star.surface.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Star.lineSoft),
+                    ),
+                    child: Text(
+                      'Paket ${activePola.k}',
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Star.star,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -3573,7 +3610,7 @@ class _PlanningPageState extends State<PlanningPage> {
                         },
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          width: 170,
+                          width: 164,
                           padding: const EdgeInsets.all(10),
                           decoration: isSel
                               ? BoxDecoration(
@@ -3584,25 +3621,26 @@ class _PlanningPageState extends State<PlanningPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  height: 76,
-                                  width: double.infinity,
+                              Container(
+                                height: 124,
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
                                   color: isSel
                                       ? Colors.white.withValues(alpha: 0.16)
                                       : Star.sunken,
-                                  child: Image.asset(
-                                    'assets/images/paket_${k.toLowerCase()}.png',
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (ctx, err, stack) => Center(
-                                      child: Icon(
-                                        Icons.restaurant_rounded,
-                                        color: isSel
-                                            ? Star.onAccent
-                                            : Star.mut,
-                                        size: 24,
-                                      ),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Image.asset(
+                                  'assets/images/paket_${k.toLowerCase()}.png',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (ctx, err, stack) => Center(
+                                    child: Icon(
+                                      Icons.restaurant_rounded,
+                                      color: isSel
+                                          ? Star.onAccent
+                                          : Star.mut,
+                                      size: 28,
                                     ),
                                   ),
                                 ),
@@ -3619,14 +3657,15 @@ class _PlanningPageState extends State<PlanningPage> {
                                   color: isSel ? Star.onAccent : Star.star,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 3),
                               Text(
                                 p.t.split('|').last.trim(),
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontFamily: 'Manrope',
-                                  fontSize: 10,
+                                  fontSize: 10.5,
+                                  height: 1.3,
                                   color: isSel ? Star.onAccent70 : Star.ink,
                                 ),
                               ),

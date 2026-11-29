@@ -492,45 +492,121 @@ class AppState extends ChangeNotifier {
   static const _wdShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
   // ---- Setelan notifikasi (nada & getar) ----
-  String notifSound = 'sistem'; // 'sistem' | 'ding' | 'chime' | 'lembut'
+  String notifSound = 'sistem';
   bool notifVibrate = true;
 
-  // Nama file nada alarm kustom milik user. File audionya disalin native ke
-  // penyimpanan app; string ini hanya untuk ditampilkan di UI.
+  // Nama file nada audio kustom milik user (bisa untuk notifikasi & alarm).
   String customAlarmName = '';
+  // Nama nada bawaan HP yang dipilih via RingtoneManager.
+  String customNotifSystemName = '';
+  // Content URI untuk memutar nada kustom / nada HP pada notifikasi biasa & alarm.
+  String notifCustomUri = '';
+  int notifChannelGen = 0;
 
   bool get hasCustomAlarm => customAlarmName.trim().isNotEmpty;
+  bool get hasCustomSystemNotif => customNotifSystemName.trim().isNotEmpty;
 
-  static const notifSounds = ['sistem', 'ding', 'chime', 'lembut'];
+  static const notifSounds = [
+    'sistem',
+    'ding',
+    'chime',
+    'lembut',
+    'kristal',
+    'pagi',
+    'tegas',
+    'kustom',
+    'hp',
+  ];
 
   String get notifSoundLabel => switch (notifSound) {
     'ding' => 'Ding',
     'chime' => 'Chime',
     'lembut' => 'Lembut',
+    'kristal' => 'Kristal',
+    'pagi' => 'Pagi cerah',
+    'tegas' => 'Tegas',
+    'kustom' => hasCustomAlarm ? customAlarmName.trim() : 'Audio kustom',
+    'hp' => hasCustomSystemNotif ? customNotifSystemName.trim() : 'Nada dari HP',
     _ => 'Nada sistem',
   };
 
-  /// Simpan nama file nada alarm kustom setelah berhasil diimpor.
-  Future<void> setCustomAlarmName(String name) async {
+  /// Simpan nada audio kustom dari file HP (dipakai untuk alarm penuh &
+  /// otomatis tersedia untuk notifikasi biasa juga).
+  Future<void> setCustomAlarmAudio(
+    String name, {
+    String uri = '',
+    bool activateForNotif = false,
+  }) async {
     customAlarmName = name.trim();
+    if (uri.isNotEmpty) {
+      notifCustomUri = uri.trim();
+      notifChannelGen++;
+    }
+    if (activateForNotif) {
+      notifSound = 'kustom';
+    }
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+    );
     notifyListeners();
     await save();
+    if (activateForNotif || uri.isNotEmpty) {
+      await resyncNotifications();
+    }
+  }
+
+  /// Kompatibilitas lama.
+  Future<void> setCustomAlarmName(String name) => setCustomAlarmAudio(name);
+
+  /// Simpan nada pilihan dari RingtoneManager bawaan HP untuk notifikasi & alarm.
+  Future<void> setSystemNotifAudio(String name, String uri) async {
+    customNotifSystemName = name.trim();
+    notifCustomUri = uri.trim();
+    notifChannelGen++;
+    notifSound = 'hp';
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+    );
+    notifyListeners();
+    await save();
+    await resyncNotifications();
   }
 
   /// Hapus nada alarm kustom dari app sekaligus dari penyimpanan native.
   Future<void> clearCustomAlarm() async {
     customAlarmName = '';
+    if (notifSound == 'kustom') {
+      notifSound = 'sistem';
+      notifCustomUri = '';
+    }
     await AlarmAudio.clearCustom();
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+    );
     notifyListeners();
     await save();
+    await resyncNotifications();
   }
 
-  /// Ubah nada/getar lalu jadwalkan ulang semua pengingat (kanal Android
-  /// mengunci nada saat dibuat, jadi kanal baru harus dipakai).
+  /// Ubah nada/getar lalu jadwalkan ulang semua pengingat.
   Future<void> setNotifPrefs({String? sound, bool? vibrate}) async {
     if (sound != null && notifSounds.contains(sound)) notifSound = sound;
     if (vibrate != null) notifVibrate = vibrate;
-    TodoNotif.configure(sound: notifSound, vibrate: notifVibrate);
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+    );
     notifyListeners();
     await save();
     await resyncNotifications();
@@ -1112,6 +1188,9 @@ class AppState extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.remove(prefKey);
     customAlarmName = '';
+    customNotifSystemName = '';
+    notifCustomUri = '';
+    notifChannelGen = 0;
     await AlarmAudio.clearCustom();
     notifyListeners();
   }
@@ -1281,6 +1360,9 @@ class AppState extends ChangeNotifier {
     notifSound = 'sistem';
     notifVibrate = true;
     customAlarmName = '';
+    customNotifSystemName = '';
+    notifCustomUri = '';
+    notifChannelGen = 0;
     studySubjects = [];
     studySessions = [];
     final now = DateTime.now();
@@ -1344,7 +1426,15 @@ class AppState extends ChangeNotifier {
     if (ns != null && notifSounds.contains(ns)) notifSound = ns;
     notifVibrate = j['notifVibrate'] as bool? ?? true;
     customAlarmName = (j['customAlarmName'] as String? ?? '').trim();
-    TodoNotif.configure(sound: notifSound, vibrate: notifVibrate);
+    customNotifSystemName = (j['customNotifSystemName'] as String? ?? '').trim();
+    notifCustomUri = (j['notifCustomUri'] as String? ?? '').trim();
+    notifChannelGen = j['notifChannelGen'] as int? ?? 0;
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+    );
     studySubjects = (j['studySubjects'] as List? ?? [])
         .map((e) => StudySubject.fromJson(e as Map<String, dynamic>))
         .where((s) => s.name.isNotEmpty)
@@ -1460,6 +1550,9 @@ class AppState extends ChangeNotifier {
     'notifSound': notifSound,
     'notifVibrate': notifVibrate,
     'customAlarmName': customAlarmName,
+    'customNotifSystemName': customNotifSystemName,
+    'notifCustomUri': notifCustomUri,
+    'notifChannelGen': notifChannelGen,
     'studySubjects': studySubjects.map((s) => s.toJson()).toList(),
     'studySessions': studySessions.map((s) => s.toJson()).toList(),
     'xp': xp,
