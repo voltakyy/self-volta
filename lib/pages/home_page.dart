@@ -8,8 +8,10 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../data.dart';
@@ -53,6 +55,7 @@ class _HomePageState extends State<HomePage>
   Timer? _clockTimer;
   late final AnimationController _wushhhController;
   late final Animation<double> _wushhhAnimation;
+  final _WaterSloshController _waterScrollImpulse = _WaterSloshController();
 
   @override
   void initState() {
@@ -78,6 +81,7 @@ class _HomePageState extends State<HomePage>
   void dispose() {
     _wushhhController.dispose();
     _clockTimer?.cancel();
+    _waterScrollImpulse.dispose();
     super.dispose();
   }
 
@@ -148,31 +152,40 @@ class _HomePageState extends State<HomePage>
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
-                children: [
-                  _header(now, st),
-                  const SizedBox(height: 14),
-                  ListenableBuilder(
-                    listenable: PrayerService.instance,
-                    builder: (_, _) => _heroBento(now),
-                  ),
-                  const SizedBox(height: 18),
-                  _sectionLabel('Pilar Harian'),
-                  const SizedBox(height: 10),
-                  _pilarGrid(now, st),
-                  const SizedBox(height: 16),
-                  _habitStrip(habits),
-                  const SizedBox(height: 18),
-                  _tasksSection(now, todayTasks, doneTasks),
-                  const SizedBox(height: 18),
-                  _mealCard(now),
-                  const SizedBox(height: 12),
-                  _routineStrip(routineDays, monthKey),
-                  const SizedBox(height: 16),
-                  _quickMenu(),
-                ],
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) {
+                  final dy = n.scrollDelta;
+                  if (dy != null && dy.abs() > 0.4) {
+                    _waterScrollImpulse.impulse(dy);
+                  }
+                  return false;
+                },
+                child: ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+                  children: [
+                    _header(now, st),
+                    const SizedBox(height: 14),
+                    ListenableBuilder(
+                      listenable: PrayerService.instance,
+                      builder: (_, _) => _heroBento(now),
+                    ),
+                    const SizedBox(height: 18),
+                    _sectionLabel('Pilar Harian'),
+                    const SizedBox(height: 10),
+                    _pilarGrid(now, st),
+                    const SizedBox(height: 16),
+                    _habitStrip(habits),
+                    const SizedBox(height: 18),
+                    _tasksSection(now, todayTasks, doneTasks),
+                    const SizedBox(height: 18),
+                    _mealCard(now),
+                    const SizedBox(height: 12),
+                    _routineStrip(routineDays, monthKey),
+                    const SizedBox(height: 16),
+                    _quickMenu(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -914,23 +927,28 @@ class _HomePageState extends State<HomePage>
   Widget _pilarGrid(DateTime now, AppState st) {
     return Column(
       children: [
-        _pilarRow([_workoutCard(now, st), _airCard(now, st)]),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 2, child: _workoutCard(now, st)),
+              const SizedBox(width: 10),
+              Expanded(flex: 1, child: _airCard(now, st)),
+            ],
+          ),
+        ),
         const SizedBox(height: 10),
-        _pilarRow([_financeCard(now, st), _studyCard(st)]),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 1, child: _studyCard(st)),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: _financeCard(now, st)),
+            ],
+          ),
+        ),
       ],
-    );
-  }
-
-  Widget _pilarRow(List<Widget> cards) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: cards[0]),
-          const SizedBox(width: 10),
-          Expanded(child: cards[1]),
-        ],
-      ),
     );
   }
 
@@ -954,7 +972,6 @@ class _HomePageState extends State<HomePage>
       _ => 'Jalan · Mobilitas · Napas',
     };
     final total = session?.ex.length ?? 4;
-    // Aktivitas GPS hari ini ikut tampil di kartu Workout Beranda.
     final gpsToday = st.activitiesToday;
     final gpsMeters = gpsToday.fold(0.0, (s, a) => s + a.distanceM);
     final gpsLine = gpsToday.isEmpty
@@ -967,66 +984,157 @@ class _HomePageState extends State<HomePage>
         if (st.workoutDone['${session.id}_$i'] == true) done++;
       }
     }
-    return _PilarCard(
-      label: 'Workout',
-      badge: session == null ? 'Rest day' : '$done / $total selesai',
-      badgeBg: Star.workoutSoft,
-      badgeFg: const Color(0xFF92400E),
-      badgeBorder: const Color(0xFFFDE68A),
-      accent: Star.workout,
-      action: session == null ? 'Lihat Jadwal' : 'Catat Sesi',
-      onTap: () {
-        iosTapBuzz();
-        widget.onNavigate('workout');
-      },
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
+      decoration: Neu.raised(r: 20, d: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 13,
-              height: 1.2,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.2,
-              color: _navy,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'WORKOUT',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 10,
+                    letterSpacing: 0.7,
+                    fontWeight: FontWeight.w800,
+                    color: Star.mut,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Star.workoutSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  session == null ? 'Rest day' : '$done/$total set',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 10.5,
-              height: 1.35,
-              color: _slate,
-            ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 16,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                        color: _navy,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 11,
+                        height: 1.3,
+                        color: _slate,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 58,
+                height: 58,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF2F6),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Image.asset(
+                  'assets/images/kettlebell.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
           ),
           const Spacer(),
+          const SizedBox(height: 10),
           SegmentTrack(
             count: 4,
             active: done.clamp(0, 4),
-            color: Star.workoutBright,
+            color: _navy,
           ),
-          const SizedBox(height: 4),
-          Text(
-            [
-              session == null ? 'Hari pemulihan' : '$done dari $total gerakan',
-              ?gpsLine,
-            ].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
-              color: Star.faint,
-            ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    session == null ? 'Pemulihan' : '$done / $total gerakan',
+                    ?gpsLine,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _navy,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: () {
+                  iosTapBuzz();
+                  widget.onNavigate('workout');
+                },
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _navy,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      session == null ? 'Jadwal' : '+ Catat',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1037,38 +1145,39 @@ class _HomePageState extends State<HomePage>
     final waterDone =
         st.eaten['water_${now.year}_${now.month}_${now.day}'] == true;
     final targetMl = st.dailyWaterMl;
-    final liters = targetMl / 1000;
-    final galonDays = (19000 / targetMl).round();
-    return _PilarCard(
-      label: 'Air Minum',
-      badge: waterDone ? 'Tercapai' : '${liters.toStringAsFixed(1)} L',
-      badgeBg: Star.waterSoft,
-      badgeFg: const Color(0xFF155E75),
-      badgeBorder: const Color(0xFFA5F3FC),
-      accent: Star.water,
-      action: 'Catat Air',
-      onTap: () {
-        iosTapBuzz();
-        widget.onNavigate('air');
-      },
+    final liters = targetMl / 1000.0;
+    final nowHr = now.hour + now.minute / 60.0;
+    final paceFrac = ((nowHr - 6.0) / 16.0).clamp(0.1, 1.0);
+    final fillFraction = waterDone ? 1.0 : (paceFrac * 0.85).clamp(0.25, 0.72);
+    final shownLiters = (fillFraction * liters).toStringAsFixed(1).replaceAll('.', ',');
+    final targetStr = liters.toStringAsFixed(1).replaceAll('.', ',');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
+          _BeakerWaterWidget(
+            fillFraction: fillFraction,
+            paceFraction: paceFrac,
+            targetLiters: liters,
+            scrollImpulse: _waterScrollImpulse,
+          ),
+          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(
-                  liters.toStringAsFixed(1),
+                  shownLiters,
                   style: const TextStyle(
                     fontFamily: 'Manrope',
-                    fontSize: 21,
+                    fontSize: 17,
                     height: 1.05,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.7,
+                    letterSpacing: -0.5,
                     color: _navy,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
@@ -1078,53 +1187,47 @@ class _HomePageState extends State<HomePage>
                   'L',
                   style: TextStyle(
                     fontFamily: 'Manrope',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                     color: _navy,
-                  ),
-                ),
-                const SizedBox(width: 3),
-                const Text(
-                  '/ hari',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: Star.faint,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            'Target hidrasi · galon ~$galonDays hari',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 10.5,
-              height: 1.35,
-              color: _slate,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              waterDone ? 'Tuntas $targetStr L' : 'Target $targetStr L',
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: _slate,
+              ),
             ),
           ),
-          const Spacer(),
-          SegmentTrack(
-            count: 10,
-            active: waterDone ? 10 : 0,
-            color: Star.waterBright,
-            gap: 2,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            waterDone ? 'Target hari ini tuntas' : 'Belum ada catatan hari ini',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
-              color: Star.faint,
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: () {
+              iosTapBuzz();
+              widget.onNavigate('air');
+            },
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              width: double.infinity,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A6C8F),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
@@ -1142,82 +1245,189 @@ class _HomePageState extends State<HomePage>
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final daysLeft = (daysInMonth - now.day + 1).clamp(1, 31);
     final jatah = sisa <= 0 ? 0 : (sisa / daysLeft).floor();
-    final used = budget <= 0 ? 1.0 : (monthOut / budget).clamp(0.0, 1.0);
-    final over = used >= 1.0;
-    return _PilarCard(
-      label: 'Keuangan',
-      badge: over ? 'Lewat budget' : 'Jatah aman',
-      badgeBg: over ? Paper.coralSoft : Star.financeSoft,
-      badgeFg: over ? Paper.coralInk : const Color(0xFF065F46),
-      badgeBorder: over ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
-      accent: over ? Star.error : Star.finance,
-      action: 'Catat Uang',
-      onTap: () => _showQuickExpense(context),
+    final dailyLimit = (budget / daysInMonth).round().clamp(1, 100000000);
+    final over = sisa < 0 || (budget > 0 && monthOut > budget);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
+      decoration: Neu.raised(r: 20, d: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  rp(jatah),
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 21,
-                    height: 1.05,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.7,
-                    color: _navy,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 3),
-                const Text(
-                  '/ hari',
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'KEUANGAN',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Manrope',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: Star.faint,
+                    fontSize: 10,
+                    letterSpacing: 0.7,
+                    fontWeight: FontWeight.w800,
+                    color: Star.mut,
                   ),
                 ),
-              ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: over ? Star.error : Star.finance,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    over ? 'Lewat jatah' : 'Jatah aman',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: over ? Star.error : Star.finance,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Jatah hari ini',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _navy,
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            'Sisa bln ${rp(sisa)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 10.5,
-              height: 1.35,
-              color: _slate,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              rp(jatah),
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 21,
+                height: 1.05,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                color: over ? Star.error : _navy,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
           const Spacer(),
-          SegmentTrack(
-            count: 10,
-            active: (used * 10).ceil().clamp(0, 10),
-            color: over ? Star.error : Star.financeBright,
-            gap: 2,
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Saldo bulan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 10.5,
+                        color: _slate,
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        rp(sisa),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: _navy,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              _FinanceMiniBars(now: now, st: st, dailyLimit: dailyLimit),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Terpakai ${rp(monthOut)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
-              color: Star.faint,
-            ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => _showQuickExpense(context),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    height: 36,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: Paper.coralSoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '− Keluar',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Paper.coralInk,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: InkWell(
+                  onTap: () => _showQuickExpense(context, initialIncome: true),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    height: 36,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: Star.financeSoft,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '+ Masuk',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF065F46),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1226,114 +1436,140 @@ class _HomePageState extends State<HomePage>
 
   Widget _studyCard(AppState st) {
     final todayMin = _studyMinutesToday(st);
-    final target = 50;
-    return _PilarCard(
-      label: 'Study & Fokus',
-      badge: '${st.studySessionsToday} sesi',
-      badgeBg: Star.studySoft,
-      badgeFg: const Color(0xFF115E59),
-      badgeBorder: const Color(0xFF99F6E4),
-      accent: Star.study,
-      action: 'Mulai Fokus',
+    const target = 50;
+    final progress = (todayMin / target).clamp(0.0, 1.0);
+    return InkWell(
       onTap: () {
         iosTapBuzz();
         widget.onNavigate('study');
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(11, 12, 11, 11),
+        decoration: BoxDecoration(
+          color: _navy,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: _navy.withValues(alpha: 0.22),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Row(
               children: [
-                Text(
-                  '$todayMin',
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 21,
-                    height: 1.05,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.7,
-                    color: _navy,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  '/ $target mnt',
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: Star.faint,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Target fokus harian',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 10.5,
-              height: 1.35,
-              color: _slate,
-            ),
-          ),
-          const Spacer(),
-          Row(
-            children: [
-              for (final m in const [15, 25, 50]) ...[
-                Expanded(
-                  child: InkWell(
-                    onTap: () {
-                      iosTapBuzz();
-                      widget.onNavigate('study');
-                    },
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      decoration: BoxDecoration(
-                        color: m == 25 ? Star.study : Star.fill,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: m == 25 ? Star.study : Star.line,
-                        ),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '${m}m',
-                          style: TextStyle(
-                            fontFamily: 'Manrope',
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: m == 25 ? Colors.white : Star.mut,
-                          ),
-                        ),
-                      ),
+                const Expanded(
+                  child: Text(
+                    'STUDY',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 10,
+                      letterSpacing: 0.7,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFC6D8DC),
                     ),
                   ),
                 ),
-                if (m != 50) const SizedBox(width: 3),
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 14,
+                    color: Colors.white,
+                  ),
+                ),
               ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          SegmentTrack(
-            count: 10,
-            active: (todayMin / target * 10).round().clamp(0, 10),
-            color: Star.study,
-            gap: 2,
-          ),
-        ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: 54,
+              height: 64,
+              child: Image.asset(
+                'assets/images/stopwatch.png',
+                fit: BoxFit.contain,
+              ),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$todayMin mnt',
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 17,
+                  height: 1.05,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: 3,
+                child: LinearProgressIndicator(
+                  value: progress == 0 ? 0.08 : progress,
+                  backgroundColor: Colors.white.withValues(alpha: 0.18),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFFF7BD4F),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '${st.studySessionsToday} sesi · /$target m',
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFC6D8DC),
+                ),
+              ),
+            ),
+            const Spacer(),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Fokus',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: _navy,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1371,10 +1607,22 @@ class _HomePageState extends State<HomePage>
   }
 
   Widget _habitChip(_Habit h) {
-    final color = switch (h.icon) {
-      Icons.restaurant_outlined => Star.workout,
-      Icons.bolt_outlined => Star.finance,
-      _ => Star.water,
+    final (color, bg, assetPath) = switch (h.icon) {
+      Icons.restaurant_outlined => (
+        Star.workout,
+        const Color(0xFFEDF7F2),
+        'assets/images/paket_a.png',
+      ),
+      Icons.bolt_outlined => (
+        Star.finance,
+        const Color(0xFFFEF5E6),
+        'assets/images/banana.png',
+      ),
+      _ => (
+        Star.water,
+        const Color(0xFFEAF6FB),
+        'assets/images/beaker_glass.png',
+      ),
     };
     return InkWell(
       onTap: h.onTap,
@@ -1388,13 +1636,14 @@ class _HomePageState extends State<HomePage>
             Row(
               children: [
                 Container(
-                  width: 26,
-                  height: 26,
+                  width: 32,
+                  height: 32,
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(8),
+                    color: bg,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(h.icon, size: 15, color: color),
+                  child: Image.asset(assetPath, fit: BoxFit.contain),
                 ),
                 const Spacer(),
                 AnimatedContainer(
@@ -2206,11 +2455,11 @@ class _HomePageState extends State<HomePage>
   };
 
   // ----------------------------------------------------------- sheet cepat
-  void _showQuickExpense(BuildContext context) {
+  void _showQuickExpense(BuildContext context, {bool initialIncome = false}) {
     iosTapBuzz();
     final amount = TextEditingController();
     final note = TextEditingController();
-    var cat = 'protein';
+    var cat = initialIncome ? 'masuk' : 'protein';
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -2240,9 +2489,9 @@ class _HomePageState extends State<HomePage>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Catat pengeluaran',
-                    style: TextStyle(
+                  Text(
+                    cat == 'masuk' ? 'Catat pemasukan' : 'Catat pengeluaran',
+                    style: const TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -2285,6 +2534,7 @@ class _HomePageState extends State<HomePage>
                         'bumbu': 'Sayur & bumbu',
                         'galon': 'Galon',
                         'lain': 'Lain-lain',
+                        'masuk': 'Pemasukan',
                       }.entries)
                         ChoiceChip(
                           label: Text(c.value),
@@ -3065,122 +3315,6 @@ class _RoutineSheetState extends State<_RoutineSheet> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Kartu dasar Pilar Harian: label, badge semantik, isi, dan aksi bawah.
-class _PilarCard extends StatelessWidget {
-  final String label;
-  final String badge;
-  final Color badgeBg;
-  final Color badgeFg;
-  final Color badgeBorder;
-  final Color accent;
-  final String action;
-  final VoidCallback onTap;
-  final Widget child;
-
-  const _PilarCard({
-    required this.label,
-    required this.badge,
-    required this.badgeBg,
-    required this.badgeFg,
-    required this.badgeBorder,
-    required this.accent,
-    required this.action,
-    required this.onTap,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
-      decoration: Neu.raised(r: 16, d: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 5,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                label.toUpperCase(),
-                maxLines: 1,
-                style: const TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 9.5,
-                  letterSpacing: 0.7,
-                  fontWeight: FontWeight.w800,
-                  color: Star.mut,
-                ),
-              ),
-              Container(
-                constraints: const BoxConstraints(maxWidth: 66),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: badgeBorder),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    badge,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: badgeFg,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Expanded(child: child),
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-              decoration: BoxDecoration(
-                color: Star.fill,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: Star.line),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        action,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Star.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  Icon(Icons.arrow_forward_rounded, size: 12, color: accent),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -4326,4 +4460,475 @@ class _SkyPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SkyPainter oldDelegate) =>
       oldDelegate.t != t || oldDelegate.atmosphere != atmosphere;
+}
+
+/// Penyalur impuls scroll ke gelas takar air tanpa memicu rebuild seluruh Beranda.
+class _WaterSloshController extends ChangeNotifier {
+  double pendingDy = 0;
+
+  void impulse(double dy) {
+    pendingDy = dy;
+    notifyListeners();
+  }
+}
+
+/// Gelas takar kaca nyata dengan cairan air reaktif scroll & tap.
+class _BeakerWaterWidget extends StatefulWidget {
+  final double fillFraction;
+  final double paceFraction;
+  final double targetLiters;
+  final _WaterSloshController scrollImpulse;
+
+  const _BeakerWaterWidget({
+    required this.fillFraction,
+    required this.paceFraction,
+    required this.targetLiters,
+    required this.scrollImpulse,
+  });
+
+  @override
+  State<_BeakerWaterWidget> createState() => _BeakerWaterWidgetState();
+}
+
+class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  ui.Image? _maskImage;
+  late double _waterLevel;
+  double _tilt = 0;
+  double _tiltVel = 0;
+  double _bobY = 0;
+  double _bobVel = 0;
+  double _waveEnergy = 0;
+  double _phase = 0;
+  int _scrollBias = 1;
+  int _lastScrollDir = 1;
+  Duration? _lastElapsed;
+  int _lastImpulseMs = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _waterLevel = widget.fillFraction;
+    _ticker = createTicker(_onTick);
+    widget.scrollImpulse.addListener(_onScrollImpulse);
+    _loadMask();
+  }
+
+  Future<void> _loadMask() async {
+    try {
+      final data = await rootBundle.load('assets/images/beaker_mask.png');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      if (mounted) {
+        setState(() => _maskImage = frame.image);
+      } else {
+        frame.image.dispose();
+      }
+    } catch (_) {
+      // Fallback aman bila aset belum tersedia di unit test tanpa bundle penuh.
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _BeakerWaterWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.fillFraction - widget.fillFraction).abs() > 0.01) {
+      _splash(1, 5.5);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.scrollImpulse.removeListener(_onScrollImpulse);
+    _ticker.dispose();
+    _maskImage?.dispose();
+    super.dispose();
+  }
+
+  void _onScrollImpulse() {
+    final dy = widget.scrollImpulse.pendingDy;
+    final mag = (dy.abs() * 0.30).clamp(0.0, 18.0);
+    if (mag < 0.25) return;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final dir = dy >= 0 ? 1 : -1;
+    if (nowMs - _lastImpulseMs > 115 || dir != _lastScrollDir) {
+      _scrollBias = -_scrollBias;
+      _lastImpulseMs = nowMs;
+    }
+    _lastScrollDir = dir;
+    _tiltVel = (_tiltVel + _scrollBias * math.min(2.8, mag * 0.28)).clamp(-7.5, 7.5);
+    _bobVel = (_bobVel - dir * math.min(2.0, mag * 0.14)).clamp(-3.2, 3.2);
+    _waveEnergy = math.min(12.5, _waveEnergy + math.min(4.6, mag * 0.36));
+    _ensureTicker();
+  }
+
+  void _splash(int dir, [double strength = 6.5]) {
+    _tiltVel += (dir >= 0 ? 1 : -1) * math.min(7.5, strength * 0.65);
+    _bobVel += math.min(3.5, strength * 0.25);
+    _waveEnergy = math.min(13.0, math.max(_waveEnergy, strength));
+    _ensureTicker();
+  }
+
+  void _ensureTicker() {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _waterLevel = widget.fillFraction;
+      _tilt = 0;
+      _tiltVel = 0;
+      _bobY = 0;
+      _bobVel = 0;
+      _waveEnergy = 0;
+      setState(() {});
+      return;
+    }
+    if (!_ticker.isActive) {
+      _lastElapsed = null;
+      _ticker.start();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    final dtMs = _lastElapsed == null
+        ? 16.0
+        : (elapsed - _lastElapsed!).inMicroseconds / 1000.0;
+    _lastElapsed = elapsed;
+    final dtNorm = (dtMs / 16.6667).clamp(0.4, 2.5);
+
+    _phase += 0.056 * dtNorm;
+    _waterLevel +=
+        (widget.fillFraction - _waterLevel) * math.min(0.4, 0.12 * dtNorm);
+    _tiltVel += (-0.068 * _tilt - 0.056 * _tiltVel) * dtNorm;
+    _tilt += _tiltVel * dtNorm;
+    _bobVel += (-0.095 * _bobY - 0.14 * _bobVel) * dtNorm;
+    _bobY += _bobVel * dtNorm;
+    _waveEnergy *= math.pow(0.955, dtNorm).toDouble();
+    if (_waveEnergy < 0.02) _waveEnergy = 0;
+
+    setState(() {});
+
+    final settled = _waveEnergy == 0 &&
+        _tilt.abs() < 0.03 &&
+        _tiltVel.abs() < 0.03 &&
+        _bobY.abs() < 0.03 &&
+        (widget.fillFraction - _waterLevel).abs() < 0.004;
+    if (settled && _ticker.isActive) {
+      _waterLevel = widget.fillFraction;
+      _ticker.stop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paceBottomFrac = 0.205 + widget.paceFraction * 0.655;
+    return GestureDetector(
+      onTap: () {
+        iosTapBuzz();
+        _splash(1, 7.0);
+      },
+      child: SizedBox(
+        width: 96,
+        height: 114,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _BeakerWaterPainter(
+                      maskImage: _maskImage,
+                      waterLevel: _waterLevel,
+                      tilt: _tilt,
+                      bobY: _bobY,
+                      waveEnergy: _waveEnergy,
+                      phase: _phase,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      'assets/images/beaker_glass.png',
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: box.maxWidth * 0.12,
+                  right: box.maxWidth * 0.20,
+                  bottom: box.maxHeight * paceBottomFrac,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 1.2,
+                      color: _navy.withValues(alpha: 0.35),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: box.maxHeight * 0.68,
+                  child: const IgnorePointer(
+                    child: Text(
+                      '2,0',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: _slate,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: box.maxHeight * 0.44,
+                  child: const IgnorePointer(
+                    child: Text(
+                      '1,0',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: _slate,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _BeakerWaterPainter extends CustomPainter {
+  final ui.Image? maskImage;
+  final double waterLevel;
+  final double tilt;
+  final double bobY;
+  final double waveEnergy;
+  final double phase;
+
+  const _BeakerWaterPainter({
+    required this.maskImage,
+    required this.waterLevel,
+    required this.tilt,
+    required this.bobY,
+    required this.waveEnergy,
+    required this.phase,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final clamped = waterLevel.clamp(0.0, 1.0);
+    if (clamped <= 0.002) return;
+
+    final yBase = (h * (0.795 - clamped * 0.655) + bobY)
+        .clamp(h * 0.14, h * 0.795);
+    final headroom = math.min(yBase - h * 0.12, h * 0.82 - yBase);
+    final maxTilt = math.max(2.0, math.min(20.0, headroom * 1.1));
+    final safeTilt = tilt.clamp(-maxTilt, maxTilt);
+
+    final rect = Offset.zero & size;
+    if (maskImage != null) {
+      canvas.saveLayer(rect, Paint());
+    }
+
+    // Back wave
+    final backPath = Path()..moveTo(0, h);
+    for (double x = 0; x <= w; x += 3) {
+      final u = x / w - 0.5;
+      final b1 = math.sin(x * 0.065 - phase * 1.15 + 0.9) *
+          (0.9 + waveEnergy * 0.35);
+      final y = (yBase - (1.5 + waveEnergy * 0.14) + u * (-safeTilt * 0.42) + b1)
+          .clamp(h * 0.14, h * 0.88);
+      backPath.lineTo(x, y);
+    }
+    backPath.lineTo(w, h);
+    backPath.close();
+    canvas.drawPath(
+      backPath,
+      Paint()..color = const Color(0x521A98C4),
+    );
+
+    // Front wave body
+    final frontPath = Path()..moveTo(0, h);
+    final surfacePath = Path();
+    var minY = h;
+    for (double x = 0; x <= w; x += 3) {
+      final u = x / w - 0.5;
+      final w1 = math.sin(x * 0.06 + phase * 1.04) * (1.0 + waveEnergy * 0.48);
+      final w2 = math.sin(x * 0.13 - phase * 1.64 + 1.2) *
+          (0.5 + waveEnergy * 0.28);
+      final y = (yBase + u * safeTilt + w1 + w2).clamp(h * 0.14, h * 0.88);
+      if (y < minY) minY = y;
+      frontPath.lineTo(x, y);
+      if (x == 0) {
+        surfacePath.moveTo(x, y);
+      } else {
+        surfacePath.lineTo(x, y);
+      }
+    }
+    frontPath.lineTo(w, h);
+    frontPath.close();
+
+    final bodyRect = Rect.fromLTWH(0, math.max(0, minY - 4), w, h - minY + 8);
+    canvas.drawPath(
+      frontPath,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xDB6CCCE8),
+            Color(0xE6268EB4),
+            Color(0xF0146284),
+            Color(0xF70D405A),
+          ],
+          stops: [0.0, 0.28, 0.72, 1.0],
+        ).createShader(bodyRect),
+    );
+
+    // Glossy top meniscus stroke
+    canvas.drawPath(
+      surfacePath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xE0FFFFFF),
+    );
+
+    if (maskImage != null) {
+      final src = Rect.fromLTWH(
+        0,
+        0,
+        maskImage!.width.toDouble(),
+        maskImage!.height.toDouble(),
+      );
+      canvas.drawImageRect(
+        maskImage!,
+        src,
+        rect,
+        Paint()..blendMode = BlendMode.dstIn,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BeakerWaterPainter old) =>
+      old.maskImage != maskImage ||
+      old.waterLevel != waterLevel ||
+      old.tilt != tilt ||
+      old.bobY != bobY ||
+      old.waveEnergy != waveEnergy ||
+      old.phase != phase;
+}
+
+/// Grafik batang mini pengeluaran 7 hari terakhir dengan garis batas jatah harian.
+class _FinanceMiniBars extends StatelessWidget {
+  final DateTime now;
+  final AppState st;
+  final int dailyLimit;
+
+  const _FinanceMiniBars({
+    required this.now,
+    required this.st,
+    required this.dailyLimit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+    final vals = List<int>.generate(7, (idx) {
+      final d = now.subtract(Duration(days: 6 - idx));
+      if (d.month != now.month || d.year != now.year) return 0;
+      return st.txnByDay(d.day);
+    });
+    final maxVal = math.max(
+      dailyLimit * 1.35,
+      vals.fold<int>(0, math.max).toDouble(),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 32,
+          child: Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: (dailyLimit / maxVal) * 28,
+                child: Container(
+                  height: 1,
+                  color: _slate.withValues(alpha: 0.35),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.only(bottom: 2),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: _navy.withValues(alpha: 0.14),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < 7; i++) ...[
+                      Container(
+                        width: 6,
+                        height: ((vals[i] / maxVal) * 28).clamp(4.0, 28.0),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(3),
+                          color: vals[i] > dailyLimit
+                              ? Star.error
+                              : (i == 6
+                                    ? _navy
+                                    : _navy.withValues(alpha: 0.18)),
+                        ),
+                      ),
+                      if (i < 6) const SizedBox(width: 3),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 7; i++) ...[
+              SizedBox(
+                width: 6,
+                child: Text(
+                  labels[(now.subtract(Duration(days: 6 - i)).weekday - 1) % 7],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 8.5,
+                    fontWeight: i == 6 ? FontWeight.w800 : FontWeight.w600,
+                    color: i == 6 ? _navy : _slate,
+                  ),
+                ),
+              ),
+              if (i < 6) const SizedBox(width: 3),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
 }
