@@ -442,6 +442,7 @@ class AppState extends ChangeNotifier {
   AppState._();
 
   Map<String, bool> workoutDone = {};
+  Map<String, int> waterMlByDate = {};
 
   /// Aktivitas GPS tersimpan, terbaru di depan.
   List<GpsActivity> activities = [];
@@ -852,6 +853,28 @@ class AppState extends ChangeNotifier {
     return (weightKg * 35 + extra).round().clamp(2000, 4500);
   }
 
+  /// Total air minum hari ini (ml) tersinkron antara Beranda dan halaman Air.
+  int get waterMlToday => waterMlByDate[todayKey] ?? 0;
+
+  Future<int> setWaterMlToday(int ml) async {
+    final next = ml.clamp(0, 6000);
+    waterMlByDate[todayKey] = next;
+    final now = DateTime.now();
+    final waterKey = 'water_${now.year}_${now.month}_${now.day}';
+    final wasDone = eaten[waterKey] ?? false;
+    final isDone = next >= dailyWaterMl;
+    eaten[waterKey] = isDone;
+    if (isDone && !wasDone) {
+      addXp(25);
+    }
+    notifyListeners();
+    await save();
+    return next;
+  }
+
+  Future<int> addWaterMlToday(int delta) =>
+      setWaterMlToday(waterMlToday + delta);
+
   // Rekomendasi porsi 1 kali makan (1/3 dari target harian)
   int get mealTargetCalories => (dailyCalories / 3.0).round();
   int get mealTargetProtein => (dailyProtein / 3.0).round();
@@ -1125,6 +1148,7 @@ class AppState extends ChangeNotifier {
     xpDay = t;
     xpClaimed.clear();
     workoutDone.clear();
+    waterMlByDate.clear();
     todoFiredInApp.clear();
     // Tugas berulang yang terlewat tetap melahirkan jadwal berikutnya,
     // supaya alarm/rutinitas tidak berhenti hanya karena satu hari bolong.
@@ -1164,6 +1188,7 @@ class AppState extends ChangeNotifier {
     eatenM.clear();
     boughtM.clear();
     workoutDone.clear();
+    waterMlByDate.clear();
     activities.clear();
     txns.clear();
     mealNotes.clear();
@@ -1327,6 +1352,7 @@ class AppState extends ChangeNotifier {
     eatenM.clear();
     boughtM.clear();
     workoutDone.clear();
+    waterMlByDate.clear();
     activities.clear();
     txns.clear();
     mealNotes.clear();
@@ -1400,6 +1426,15 @@ class AppState extends ChangeNotifier {
       if (legacy.isNotEmpty) boughtM[cur] = legacy;
     }
     workoutDone = _mb(j['workout']);
+    final wmRaw = j['waterMlByDate'];
+    if (wmRaw is Map) {
+      waterMlByDate = {
+        for (final e in wmRaw.entries)
+          if (e.value is num) e.key.toString(): (e.value as num).round(),
+      };
+    } else {
+      waterMlByDate = {};
+    }
     activities = [
       for (final e in (j['activities'] as List? ?? const []))
         if (e is Map<String, dynamic>) ?GpsActivity.fromJson(e),
@@ -1518,6 +1553,7 @@ class AppState extends ChangeNotifier {
     'eatenM': eatenM,
     'boughtM': boughtM,
     'workout': workoutDone,
+    'waterMlByDate': waterMlByDate,
     'activities': activities.map((a) => a.toJson()).toList(),
     'txns': txns.map((t) => t.toJson()).toList(),
     'mealNotes': mealNotes.map((n) => n.toJson()).toList(),
@@ -1862,6 +1898,7 @@ class AppState extends ChangeNotifier {
   /// membuka kuota klaim XP harian (buku besar `xpClaimed` utuh).
   Future<void> resetWorkout() async {
     workoutDone.clear();
+    waterMlByDate.clear();
     await flushNow();
   }
 

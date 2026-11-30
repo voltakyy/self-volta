@@ -985,11 +985,22 @@ class _HomePageState extends State<HomePage>
       }
     }
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
       decoration: Neu.raised(r: 20, d: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            iosTapBuzz();
+            widget.onNavigate('workout');
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Row(
             children: [
               const Expanded(
@@ -1136,20 +1147,30 @@ class _HomePageState extends State<HomePage>
               ),
             ],
           ),
-        ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _airCard(DateTime now, AppState st) {
-    final waterDone =
-        st.eaten['water_${now.year}_${now.month}_${now.day}'] == true;
+    final waterMl = st.waterMlToday;
     final targetMl = st.dailyWaterMl;
+    final waterDone =
+        waterMl >= targetMl ||
+        (st.eaten['water_${now.year}_${now.month}_${now.day}'] == true);
     final liters = targetMl / 1000.0;
     final nowHr = now.hour + now.minute / 60.0;
     final paceFrac = ((nowHr - 6.0) / 16.0).clamp(0.1, 1.0);
-    final fillFraction = waterDone ? 1.0 : (paceFrac * 0.85).clamp(0.25, 0.72);
-    final shownLiters = (fillFraction * liters).toStringAsFixed(1).replaceAll('.', ',');
+    final fillFraction = targetMl <= 0
+        ? 0.0
+        : (waterMl / targetMl).clamp(0.0, 1.0);
+    final shownLiters = (waterMl / 1000.0).toStringAsFixed(1).replaceAll(
+      '.',
+      ',',
+    );
     final targetStr = liters.toStringAsFixed(1).replaceAll('.', ',');
 
     return Padding(
@@ -1164,69 +1185,76 @@ class _HomePageState extends State<HomePage>
             scrollImpulse: _waterScrollImpulse,
           ),
           const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+          GestureDetector(
+            onTap: () {
+              iosTapBuzz();
+              widget.onNavigate('air');
+            },
+            behavior: HitTestBehavior.opaque,
+            child: Column(
               children: [
-                Text(
-                  shownLiters,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 17,
-                    height: 1.05,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: _navy,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        shownLiters,
+                        style: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 17,
+                          height: 1.05,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: _navy,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Text(
+                        'L',
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: _navy,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 2),
-                const Text(
-                  'L',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: _navy,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    waterDone ? 'Tuntas $targetStr L' : 'Target $targetStr L',
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: _slate,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              waterDone ? 'Tuntas $targetStr L' : 'Target $targetStr L',
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: 'Manrope',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: _slate,
-              ),
-            ),
-          ),
           const SizedBox(height: 6),
-          InkWell(
-            onTap: () {
-              iosTapBuzz();
-              widget.onNavigate('air');
-            },
+          Material(
+            color: const Color(0xFF0A6C8F),
             borderRadius: BorderRadius.circular(999),
-            child: Container(
-              width: double.infinity,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A6C8F),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                size: 20,
-                color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                iosTapBuzz();
+                widget.onNavigate('air');
+              },
+              borderRadius: BorderRadius.circular(999),
+              child: const SizedBox(
+                width: double.infinity,
+                height: 36,
+                child: Icon(Icons.add_rounded, size: 20, color: Colors.white),
               ),
             ),
           ),
@@ -1249,11 +1277,22 @@ class _HomePageState extends State<HomePage>
     final over = sisa < 0 || (budget > 0 && monthOut > budget);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
       decoration: Neu.raised(r: 20, d: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            iosTapBuzz();
+            widget.onNavigate('keuangan');
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Row(
             children: [
               const Expanded(
@@ -1371,27 +1410,28 @@ class _HomePageState extends State<HomePage>
           Row(
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: () => _showQuickExpense(context),
+                child: Material(
+                  color: Paper.coralSoft,
                   borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    height: 36,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: Paper.coralSoft,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '− Keluar',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Paper.coralInk,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _showQuickExpense(context),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      height: 36,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '− Keluar',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Paper.coralInk,
+                          ),
                         ),
                       ),
                     ),
@@ -1400,27 +1440,29 @@ class _HomePageState extends State<HomePage>
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: InkWell(
-                  onTap: () => _showQuickExpense(context, initialIncome: true),
+                child: Material(
+                  color: Star.financeSoft,
                   borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    height: 36,
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    decoration: BoxDecoration(
-                      color: Star.financeSoft,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '+ Masuk',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF065F46),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () =>
+                        _showQuickExpense(context, initialIncome: true),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      height: 36,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '+ Masuk',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF065F46),
+                          ),
                         ),
                       ),
                     ),
@@ -1429,7 +1471,10 @@ class _HomePageState extends State<HomePage>
               ),
             ],
           ),
-        ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1438,28 +1483,33 @@ class _HomePageState extends State<HomePage>
     final todayMin = _studyMinutesToday(st);
     const target = 50;
     final progress = (todayMin / target).clamp(0.0, 1.0);
-    return InkWell(
-      onTap: () {
-        iosTapBuzz();
-        widget.onNavigate('study');
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(11, 12, 11, 11),
-        decoration: BoxDecoration(
-          color: _navy,
+    return Container(
+      decoration: BoxDecoration(
+        color: _navy,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withValues(alpha: 0.22),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            iosTapBuzz();
+            widget.onNavigate('study');
+          },
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: _navy.withValues(alpha: 0.22),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(11, 12, 11, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
             Row(
               children: [
                 const Expanded(
@@ -1569,6 +1619,8 @@ class _HomePageState extends State<HomePage>
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
@@ -2561,10 +2613,24 @@ class _HomePageState extends State<HomePage>
                       onPressed: () async {
                         final raw = amount.text.replaceAll('.', '').trim();
                         final value = int.tryParse(raw) ?? 0;
-                        if (value <= 0) return;
+                        if (value <= 0) {
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx)
+                              ..clearSnackBars()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text('Isi nominal lebih dari 0.'),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                          }
+                          return;
+                        }
                         final n = DateTime.now();
                         final desc = note.text.trim().isEmpty
-                            ? 'Pengeluaran harian'
+                            ? (cat == 'masuk'
+                                  ? 'Pemasukan'
+                                  : 'Pengeluaran harian')
                             : note.text.trim();
                         await AppState.I.addTxn(
                           desc,
@@ -4505,6 +4571,7 @@ class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
   int _lastScrollDir = 1;
   Duration? _lastElapsed;
   int _lastImpulseMs = 0;
+  int _ticksSinceImpulse = 0;
 
   @override
   void initState() {
@@ -4571,6 +4638,7 @@ class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
   }
 
   void _ensureTicker() {
+    _ticksSinceImpulse = 0;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _waterLevel = widget.fillFraction;
       _tilt = 0;
@@ -4592,27 +4660,35 @@ class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
         ? 16.0
         : (elapsed - _lastElapsed!).inMicroseconds / 1000.0;
     _lastElapsed = elapsed;
-    final dtNorm = (dtMs / 16.6667).clamp(0.4, 2.5);
+    final dtNorm = (dtMs / 16.6667).clamp(0.4, 1.5);
 
     _phase += 0.056 * dtNorm;
     _waterLevel +=
-        (widget.fillFraction - _waterLevel) * math.min(0.4, 0.12 * dtNorm);
-    _tiltVel += (-0.068 * _tilt - 0.056 * _tiltVel) * dtNorm;
-    _tilt += _tiltVel * dtNorm;
-    _bobVel += (-0.095 * _bobY - 0.14 * _bobVel) * dtNorm;
-    _bobY += _bobVel * dtNorm;
-    _waveEnergy *= math.pow(0.955, dtNorm).toDouble();
-    if (_waveEnergy < 0.02) _waveEnergy = 0;
+        (widget.fillFraction - _waterLevel) * math.min(0.4, 0.14 * dtNorm);
+    _tiltVel = (_tiltVel + (-0.068 * _tilt) * dtNorm) *
+        math.pow(0.93, dtNorm).toDouble();
+    _tilt = (_tilt + _tiltVel * dtNorm) * math.pow(0.98, dtNorm).toDouble();
+    _bobVel = (_bobVel + (-0.095 * _bobY) * dtNorm) *
+        math.pow(0.90, dtNorm).toDouble();
+    _bobY = (_bobY + _bobVel * dtNorm) * math.pow(0.97, dtNorm).toDouble();
+    _waveEnergy *= math.pow(0.93, dtNorm).toDouble();
+    if (_waveEnergy < 0.03) _waveEnergy = 0;
 
     setState(() {});
+    _ticksSinceImpulse++;
 
-    final settled = _waveEnergy == 0 &&
-        _tilt.abs() < 0.03 &&
-        _tiltVel.abs() < 0.03 &&
-        _bobY.abs() < 0.03 &&
-        (widget.fillFraction - _waterLevel).abs() < 0.004;
+    final settled = _ticksSinceImpulse >= 90 ||
+        (_waveEnergy == 0 &&
+            _tilt.abs() < 0.04 &&
+            _tiltVel.abs() < 0.04 &&
+            _bobY.abs() < 0.04 &&
+            (widget.fillFraction - _waterLevel).abs() < 0.005);
     if (settled && _ticker.isActive) {
       _waterLevel = widget.fillFraction;
+      _tilt = 0;
+      _tiltVel = 0;
+      _bobY = 0;
+      _bobVel = 0;
       _ticker.stop();
     }
   }

@@ -19,8 +19,8 @@ class AirPage extends StatefulWidget {
 
 class _AirPageState extends State<AirPage> with SingleTickerProviderStateMixin {
   late final AnimationController _waveController;
-  int _dailyWaterMl = 1500;
-  static const int _targetWaterMl = 2500;
+  int get _dailyWaterMl => AppState.I.waterMlToday;
+  int get _targetWaterMl => AppState.I.dailyWaterMl;
   int _gallonDaysLeft = 6;
 
   @override
@@ -38,33 +38,30 @@ class _AirPageState extends State<AirPage> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  void _addWater(int ml, {String? label}) {
+  Future<void> _addWater(int ml, {String? label}) async {
     iosTapBuzz();
     final prevMl = _dailyWaterMl;
-    setState(() {
-      _dailyWaterMl = (_dailyWaterMl + ml).clamp(0, 5000);
-    });
-    final delta = _dailyWaterMl - prevMl;
+    final nextMl = await AppState.I.addWaterMlToday(ml);
+    final delta = nextMl - prevMl;
     if (delta == 0 && ml != 0) return;
-    final now = DateTime.now();
-    final waterKey = 'water_${now.year}_${now.month}_${now.day}';
+    if (!mounted) return;
 
-    if (_dailyWaterMl >= _targetWaterMl &&
-        !(AppState.I.eaten[waterKey] ?? false)) {
-      AppState.I.eaten[waterKey] = true;
-      AppState.I.addXp(25);
-      unawaited(AppState.I.save());
+    if (nextMl >= _targetWaterMl && prevMl < _targetWaterMl) {
       triumphBuzz();
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Row(
+          content: Row(
             children: [
-              Icon(Icons.emoji_events_rounded, color: Star.onAccent, size: 18),
-              SizedBox(width: 8),
+              const Icon(
+                Icons.emoji_events_rounded,
+                color: Star.onAccent,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Target hidrasi 2.500 ml tercapai hari ini! (+25 XP)',
+                  'Target hidrasi ${(_targetWaterMl / 1000).toStringAsFixed(1)} L tercapai hari ini! (+25 XP)',
                 ),
               ),
             ],
@@ -81,12 +78,7 @@ class _AirPageState extends State<AirPage> with SingleTickerProviderStateMixin {
           ),
         ),
       );
-    } else {
-      if (_dailyWaterMl < _targetWaterMl &&
-          (AppState.I.eaten[waterKey] ?? false)) {
-        AppState.I.eaten[waterKey] = false;
-        unawaited(AppState.I.save());
-      }
+    } else if (delta != 0) {
       ScaffoldMessenger.of(context).clearSnackBars();
       final isAdd = delta > 0;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,12 +105,12 @@ class _AirPageState extends State<AirPage> with SingleTickerProviderStateMixin {
 
   void _setWater(int exactMl) {
     final diff = exactMl - _dailyWaterMl;
-    _addWater(diff, label: 'Atur Total');
+    unawaited(_addWater(diff, label: 'Atur Total'));
   }
 
   void _resetWater() {
     iosTapBuzz();
-    setState(() => _dailyWaterMl = 0);
+    unawaited(AppState.I.setWaterMlToday(0));
   }
 
   void _logNewGallon() {
@@ -238,12 +230,14 @@ class _AirPageState extends State<AirPage> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final double progress = (_dailyWaterMl / _targetWaterMl).clamp(0.0, 1.0);
-    final int percent = (progress * 100).round();
-
     return ListenableBuilder(
       listenable: AppState.I,
       builder: (context, _) {
+        final double progress = (_dailyWaterMl / _targetWaterMl).clamp(
+          0.0,
+          1.0,
+        );
+        final int percent = (progress * 100).round();
         return Scaffold(
           backgroundColor: Star.bg,
           body: ListView(
