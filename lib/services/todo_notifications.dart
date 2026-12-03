@@ -11,6 +11,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'alarm_audio.dart';
+import 'prayer_service.dart';
 
 class TodoNotif {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -32,6 +33,12 @@ class TodoNotif {
   /// supaya Android membuat kanal baru dengan suara terbaru.
   static int customChannelGen = 0;
 
+  /// Setelan nada KHUSUS notifikasi sholat (terpisah dari To-Do agar bisa
+  /// memakai audio adzan sendiri).
+  static String prayerSound = 'sistem';
+  static String prayerCustomSoundUri = '';
+  static int prayerChannelGen = 0;
+
   /// Getar saat notifikasi muncul.
   static bool vibrate = true;
 
@@ -44,11 +51,21 @@ class TodoNotif {
     required bool vibrate,
     String? customUri,
     int? channelGen,
+    String? prayerSound,
+    String? prayerCustomUri,
+    int? prayerChannelGen,
   }) {
     TodoNotif.sound = sound;
     TodoNotif.vibrate = vibrate;
     if (customUri != null) TodoNotif.customSoundUri = customUri;
     if (channelGen != null) TodoNotif.customChannelGen = channelGen;
+    if (prayerSound != null) TodoNotif.prayerSound = prayerSound;
+    if (prayerCustomUri != null) {
+      TodoNotif.prayerCustomSoundUri = prayerCustomUri;
+    }
+    if (prayerChannelGen != null) {
+      TodoNotif.prayerChannelGen = prayerChannelGen;
+    }
   }
 
   /// Inisialisasi: panggil satu kali di `main()`.
@@ -188,6 +205,7 @@ class TodoNotif {
   static const _askedKey = 'notif_izin_diminta_v1';
 
   static const int _workoutIdBase = 700000000;
+  static const int _prayerIdBase = 720000000;
 
   /// Sinkronkan jadwal pengingat satu tugas:
   /// - Jika `alarm == true`, jadwalkan lewat jalur native `AlarmScheduler`
@@ -260,6 +278,7 @@ class TodoNotif {
         exact: true,
         sound: sound,
         alarm: alarm,
+        repeat: repeat,
         payload: payload,
       );
     } catch (_) {
@@ -272,6 +291,7 @@ class TodoNotif {
           exact: false,
           sound: sound,
           alarm: alarm,
+          repeat: repeat,
           payload: payload,
         );
       } catch (_) {}
@@ -349,6 +369,146 @@ class TodoNotif {
     if (!ready) return;
     for (var wd = DateTime.monday; wd <= DateTime.sunday; wd++) {
       await _safeCancel(_workoutIdBase + wd);
+    }
+  }
+
+  /// Jadwalkan notifikasi sholat otomatis setiap hari:
+  /// 10 menit sebelum waktu sholat (H-10) dan tepat waktu sholat (5 waktu wajib).
+  static Future<void> syncPrayers({PrayerSchedule? schedule, String? cityName}) async {
+    if (!ready) return;
+    await cancelPrayers();
+    final ps = PrayerService.instance;
+    final sched = schedule ?? ps.getTodaySchedule();
+    final city = cityName ?? ps.selectedCity.name.split(' (').first;
+
+    final entries = <(String, String)>[
+      ('Subuh', sched.subuh),
+      ('Dzuhur', sched.dzuhur),
+      ('Ashar', sched.ashar),
+      ('Maghrib', sched.maghrib),
+      ('Isya', sched.isya),
+    ];
+
+    for (var i = 0; i < entries.length; i++) {
+      final (name, timeStr) = entries[i];
+      final parts = timeStr.split(':');
+      if (parts.length != 2) continue;
+      final h = int.tryParse(parts[0]);
+      final m = int.tryParse(parts[1]);
+      if (h == null || m == null) continue;
+
+      final exactMin = h * 60 + m;
+      final preMin = (exactMin - 10 + 1440) % 1440;
+
+      final preWhen = _nextDailyTime(preMin);
+      final exactWhen = _nextDailyTime(exactMin);
+
+      if (preWhen != null) {
+        final preBody =
+            '⏳ 𝗛-𝟭𝟬 𝗠𝗲𝗻𝗶𝘁 ✦ Masuk $timeStr\n'
+            '📍 $city • 🕌 $name\n'
+            '─── ◈ Tinggalkan sejenak, bersiap wudhu ───';
+        await _scheduleDailySafe(
+          _prayerIdBase + i * 2,
+          '🔔 𝗦𝗶𝗮𝗽 𝗦𝗵𝗼𝗹𝗮𝘁 · $name',
+          preBody,
+          preWhen,
+        );
+      }
+      if (exactWhen != null) {
+        final exactBody =
+            '⏰ 𝗧𝗲𝗽𝗮𝘁 𝗣𝘂𝗸𝘂𝗹 $timeStr ✦ $city\n'
+            '◈ Selamat menunaikan ibadah sholat $name\n'
+            '─── ✦ Tenangkan hati, jaga sholatmu ───';
+        await _scheduleDailySafe(
+          _prayerIdBase + i * 2 + 1,
+          '🕌 𝗪𝗮𝗸𝘁𝘂 𝗦𝗵𝗼𝗹𝗮𝘁 · $name',
+          exactBody,
+          exactWhen,
+        );
+      }
+    }
+  }
+
+  static Future<void> cancelPrayers() async {
+    if (!ready) return;
+    for (var i = 0; i < 10; i++) {
+      await _safeCancel(_prayerIdBase + i);
+    }
+  }
+
+  /// Kirim notifikasi sholat percobaan agar user bisa langsung mengecek
+  /// bunyi, judul, dan deskripsi notifikasi sholat di perangkatnya.
+  static Future<void> showPrayerTest() async {
+    if (!ready) return;
+    final info = PrayerService.instance.getNextPrayerInfo();
+    final city = PrayerService.instance.selectedCity.name.split(' (').first;
+    final title = '🕌 𝗪𝗮𝗸𝘁𝘂 𝗦𝗵𝗼𝗹𝗮𝘁 · ${info.name}';
+    final body =
+        '⏰ 𝗧𝗲𝗽𝗮𝘁 𝗣𝘂𝗸𝘂𝗹 ${info.timeStr} ✦ $city\n'
+        '◈ Pengingat H-10 & tepat waktu aktif setiap hari\n'
+        '─── ✦ Tenangkan hati, jaga sholatmu ───';
+    try {
+      await _plugin.show(
+        _prayerIdBase + 99,
+        title,
+        body,
+        _details(
+          kind: 'sholat',
+          channelName: 'Jadwal Sholat',
+          channelDesc: 'Pengingat waktu sholat dan H-10 menit setiap hari',
+          title: title,
+          body: body,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  static tz.TZDateTime? _nextDailyTime(int timeMin) {
+    final now = tz.TZDateTime.now(tz.local);
+    var d = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      timeMin ~/ 60,
+      timeMin % 60,
+    );
+    if (!d.isAfter(now)) {
+      d = d.add(const Duration(days: 1));
+    }
+    return d;
+  }
+
+  static Future<void> _scheduleDailySafe(
+    int nid,
+    String title,
+    String body,
+    tz.TZDateTime when,
+  ) async {
+    Future<void> run(bool exact) => _plugin.zonedSchedule(
+      nid,
+      title,
+      body,
+      when,
+      _details(
+        kind: 'sholat',
+        channelName: 'Jadwal Sholat',
+        channelDesc: 'Pengingat waktu sholat dan H-10 menit setiap hari',
+        title: title,
+        body: body,
+      ),
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+    try {
+      await run(true);
+    } catch (_) {
+      try {
+        await run(false);
+      } catch (_) {}
     }
   }
 
@@ -482,8 +642,15 @@ class TodoNotif {
     required bool exact,
     String sound = '',
     bool alarm = false,
+    String repeat = '',
     String? payload,
   }) async {
+    final DateTimeComponents? match = switch (repeat) {
+      'harian' => DateTimeComponents.time,
+      'mingguan' => DateTimeComponents.dayOfWeekAndTime,
+      'bulanan' => DateTimeComponents.dayOfMonthAndTime,
+      _ => null,
+    };
     await _plugin.zonedSchedule(
       nid,
       title,
@@ -502,29 +669,37 @@ class TodoNotif {
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: match,
       payload: payload,
     );
   }
 
-  static String _channelKey(String soundKey) {
-    final s = soundFor(soundKey);
-    final customTag = (s == 'kustom' || s == 'hp') ? '_g$customChannelGen' : '';
+  static String _channelKey(String soundKey, {bool isPrayer = false}) {
+    final s = isPrayer
+        ? (notifSoundKeys.contains(soundKey) ? soundKey : prayerSound)
+        : soundFor(soundKey);
+    final gen = isPrayer ? prayerChannelGen : customChannelGen;
+    final customTag = (s == 'kustom' || s == 'hp') ? '_g$gen' : '';
     return '$s${customTag}_${vibrate ? 'getar' : 'senyap'}';
   }
 
   static NotificationDetails _details({
-    required String kind, // 'todo' | 'latihan'
+    required String kind, // 'todo' | 'latihan' | 'sholat'
     required String channelName,
     required String channelDesc,
+    String? title,
     String? body,
     String soundKey = '',
     bool alarm = false,
   }) {
-    final effective = soundFor(soundKey);
+    final isPrayer = kind == 'sholat';
+    final effective = isPrayer
+        ? (notifSoundKeys.contains(soundKey) ? soundKey : prayerSound)
+        : soundFor(soundKey);
+    final uri = isPrayer ? prayerCustomSoundUri : customSoundUri;
     AndroidNotificationSound? androidSound;
-    if ((effective == 'kustom' || effective == 'hp') &&
-        customSoundUri.isNotEmpty) {
-      androidSound = UriAndroidNotificationSound(customSoundUri);
+    if ((effective == 'kustom' || effective == 'hp') && uri.isNotEmpty) {
+      androidSound = UriAndroidNotificationSound(uri);
     } else {
       final soundRes = switch (effective) {
         'ding' => 'notif_ding',
@@ -542,7 +717,7 @@ class TodoNotif {
 
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        '${kind}_${_channelKey(soundKey)}_v4',
+        '${kind}_${_channelKey(soundKey, isPrayer: isPrayer)}_v4',
         channelName,
         channelDescription: channelDesc,
         importance: Importance.high,
@@ -560,7 +735,9 @@ class TodoNotif {
             : AudioAttributesUsage.notification,
         ongoing: alarm,
         autoCancel: !alarm,
-        styleInformation: body == null ? null : BigTextStyleInformation(body),
+        styleInformation: body == null
+            ? null
+            : BigTextStyleInformation(body, contentTitle: title),
       ),
     );
   }

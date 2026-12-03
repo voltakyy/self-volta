@@ -46,7 +46,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('WORKOUT'), findsOneWidget);
+      expect(find.text('JADWAL'), findsOneWidget);
       expect(find.text('KEUANGAN'), findsOneWidget);
       expect(find.text('Jatah hari ini'), findsOneWidget);
       expect(find.text('STUDY'), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, 180));
       await tester.pump(const Duration(milliseconds: 120));
 
-      await tester.tap(find.text('WORKOUT'));
+      await tester.tap(find.text('JADWAL'));
       await tester.pump(const Duration(milliseconds: 30));
       await tester.tap(find.byIcon(Icons.add_rounded));
       await tester.pump(const Duration(milliseconds: 30));
@@ -74,7 +74,7 @@ void main() {
       await tester.tap(find.text('KEUANGAN'));
       await tester.pump(const Duration(milliseconds: 30));
 
-      expect(routes, ['workout', 'air', 'study', 'keuangan']);
+      expect(routes, ['jadwal', 'air', 'study', 'keuangan']);
 
       // Pop-up Keluar & Masuk.
       await tester.tap(find.text('− Keluar'));

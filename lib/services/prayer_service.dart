@@ -7,6 +7,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'todo_notifications.dart';
+
 class CityLocation {
   final String name;
   final double latitude;
@@ -176,6 +178,7 @@ class PrayerService extends ChangeNotifier {
     _selectedCity = city;
     _cachedSchedule = null;
     notifyListeners();
+    unawaited(TodoNotif.syncPrayers());
   }
 
   void _startTimer() {

@@ -125,6 +125,71 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
     }
   }
 
+  Future<void> _pickPrayerSound(String key) async {
+    final st = AppState.I;
+    if (key == 'kustom' && !st.hasPrayerCustomSound) {
+      await _pickPrayerCustomFile();
+      return;
+    }
+    if (key == 'hp') {
+      await _pickPrayerSystemRingtone();
+      return;
+    }
+    if (st.prayerNotifSound == key) {
+      await TodoNotif.showPrayerTest();
+      return;
+    }
+    iosTapBuzz();
+    await st.setPrayerNotifSound(key);
+    if (!mounted) return;
+    setState(() {});
+    await TodoNotif.showPrayerTest();
+  }
+
+  Future<void> _pickPrayerCustomFile() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final res = await AlarmAudio.pickCustomAudio();
+      if (res == null) return;
+      await AppState.I.setPrayerCustomSound(res.name, res.uri);
+      if (!mounted) return;
+      setState(() {});
+      _toast('Audio adzan/sholat "${res.name}" aktif!');
+      await TodoNotif.showPrayerTest();
+    } on PlatformException catch (e) {
+      _toast(e.message ?? 'File audio tidak bisa dipakai.', error: true);
+    } catch (_) {
+      _toast('Tidak bisa membuka file audio.', error: true);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _pickPrayerSystemRingtone() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final res = await AlarmAudio.pickSystemNotif();
+      if (res == null) return;
+      await AppState.I.setPrayerCustomSound(
+        res.name,
+        res.uri,
+        isSystem: true,
+      );
+      if (!mounted) return;
+      setState(() {});
+      _toast('Nada HP "${res.name}" aktif untuk sholat!');
+      await TodoNotif.showPrayerTest();
+    } on PlatformException catch (e) {
+      _toast(e.message ?? 'Gagal memilih nada dari HP.', error: true);
+    } catch (_) {
+      _toast('Tidak bisa membuka daftar nada HP.', error: true);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final st = AppState.I;
@@ -374,6 +439,147 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 16),
+                const _SecLabel('Nada notifikasi sholat (terpisah dari To-Do)'),
+                const SizedBox(height: 6),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Star.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Star.line, width: 1),
+                  ),
+                  child: Column(
+                    children: [
+                      _SoundRow(
+                        title: 'Nada Sistem',
+                        subtitle: 'Ikut nada notifikasi bawaan HP',
+                        selected: st.prayerNotifSound == 'sistem',
+                        onTap: () => _pickPrayerSound('sistem'),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        title: st.prayerNotifSound == 'kustom' &&
+                                st.hasPrayerCustomSound
+                            ? 'Audio Adzan: ${st.prayerNotifCustomName}'
+                            : 'Pilih Audio Adzan / Kustom',
+                        subtitle:
+                            'MP3 / WAV / M4A khusus notifikasi sholat & H-10',
+                        selected: st.prayerNotifSound == 'kustom',
+                        onTap: () => _pickPrayerSound('kustom'),
+                        trailingAction: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (st.hasPrayerCustomSound &&
+                                st.prayerNotifSound == 'kustom')
+                              TextButton(
+                                onPressed: () async {
+                                  await AppState.I.clearPrayerCustomSound();
+                                  if (mounted) setState(() {});
+                                },
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                child: const Text(
+                                  'Hapus',
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Star.error,
+                                  ),
+                                ),
+                              ),
+                            TextButton(
+                              onPressed:
+                                  _picking ? null : _pickPrayerCustomFile,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                minimumSize: const Size(0, 30),
+                              ),
+                              child: const Text(
+                                'Pilih',
+                                style: TextStyle(
+                                  fontFamily: 'Manrope',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Star.star,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        title: st.prayerNotifSound == 'hp' &&
+                                st.hasPrayerCustomSound
+                            ? 'Nada HP: ${st.prayerNotifCustomName}'
+                            : 'Pilih Nada HP untuk Sholat',
+                        subtitle: 'Nada dering / notifikasi bawaan HP',
+                        selected: st.prayerNotifSound == 'hp',
+                        onTap: () => _pickPrayerSound('hp'),
+                        trailingAction: TextButton(
+                          onPressed:
+                              _picking ? null : _pickPrayerSystemRingtone,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 30),
+                          ),
+                          child: const Text(
+                            'Pilih',
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Star.star,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: OutlinedButton.icon(
+                    onPressed: !TodoNotif.ready ? null : TodoNotif.showPrayerTest,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Star.star,
+                      side: const BorderSide(color: Star.line, width: 1),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    icon: const Icon(Icons.mosque_rounded, size: 17),
+                    label: const Text('Tes notif sholat (H-10 & tepat waktu aktif)'),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 const Text(

@@ -261,13 +261,11 @@ class _CustomAlarmCardState extends State<CustomAlarmCard> {
                     ),
                   ),
                   icon: _busy
-                      ? const SizedBox(
+                      ? SkeletonBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Star.star,
-                          ),
+                          radius: 7,
+                          color: Star.star.withValues(alpha: .35),
                         )
                       : const Icon(Icons.folder_open_rounded, size: 17),
                   label: Text(

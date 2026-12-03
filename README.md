@@ -2,11 +2,17 @@
 
 [![Flutter Version](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Architecture](https://img.shields.io/badge/Architecture-Offline--First%20Single%20State-007A78)](#arsitektur-teknis)
-[![Tests](https://img.shields.io/badge/Tests-313%20Passing-success)](test/)
-[![Release](https://img.shields.io/badge/Release-v1.3.1-emerald)](https://github.com/voltakyy/self-volta/releases/tag/v1.3.1)
+[![Tests](https://img.shields.io/badge/Tests-Passing-success)](test/)
+[![Release](https://img.shields.io/badge/Release-v1.4.4-emerald)](https://github.com/voltakyy/self-volta/releases/tag/v1.4.4)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> Aplikasi pendamping hidup mandiri berbasis Flutter yang dirancang spesifik untuk realitas hidup anak kos: anggaran kiriman bulanan yang ketat, keterbatasan alat masak kamar (panci listrik & rice cooker), siklus air galon 19L, latihan fisik tanpa alat di kamar sempit, serta sinkronisasi ritme harian (jadwal sholat, waktu belajar, dan perkiraan cuaca).
+> **SELF VOLTA** adalah *personal life OS* berbasis Flutter yang dirancang *offline-first*, cepat, dan bebas iklan untuk mahasiswa & anak kos: mengelola jadwal harian, pengingat sholat otomatis dengan audio adzan terpisah, anggaran bulanan, hidrasi, latihan kalistenik, hingga fokus belajar dalam satu aplikasi ringan.
+
+### Sorotan Pembaruan v1.4.4
+- **Beranda & Kontras Editorial**: kartu **JADWAL** bergaya *floating tag* dengan latar langit animasi (awan melayang, pusaran angin, dan daun dinamis), kontras teks & permukaan terverifikasi WCAG AA, serta *skeleton loader* saat transisi halaman.
+- **Notifikasi Sholat & Latar Belakang**: pengingat sholat harian + H-10 menit otomatis dengan **pengaturan nada/adzan terpisah dari To-Do**, plus pengulangan OS (`matchDateTimeComponents`) agar tetap muncul tanpa harus membuka aplikasi setiap hari.
+- **Keuangan & Alarm**: sinkronisasi *Jatah hari ini* per bulan aktif antara Beranda dan Laporan Keuangan, perbaikan *snooze/dismiss* alarm penuh, dan perbaikan pengulangan jadwal mingguan.
+- **Identitas Visual**: ikon resmi aplikasi Android & Web serta layar intro *whoosh* pada pembukaan pertama.
 
 ---
 

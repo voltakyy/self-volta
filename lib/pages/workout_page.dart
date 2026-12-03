@@ -69,22 +69,13 @@ class WorkoutPage extends StatelessWidget {
         final st = AppState.I;
         final now = DateTime.now();
 
-        // Status Sesi Latihan Hari Ini
-        String todayStatus;
-        Color todayStatusColor;
-        if (now.weekday == 1) {
-          todayStatus = 'Hari Latihan: Sesi 1 (Pull & Push)';
-          todayStatusColor = Star.workout;
-        } else if (now.weekday == 3) {
-          todayStatus = 'Hari Latihan: Sesi 2 (Wide & Legs)';
-          todayStatusColor = Star.workout;
-        } else if (now.weekday == 5) {
-          todayStatus = 'Hari Latihan: Sesi 3 (Upper & Core)';
-          todayStatusColor = Star.workout;
-        } else {
-          todayStatus = 'Hari Pemulihan & Mobilitas (Rest Day)';
-          todayStatusColor = Star.study;
-        }
+        // Status Sesi Latihan Hari Ini (ikut jadwal user di workoutReminderDays)
+        final isWorkoutDay = st.workoutReminderDays.contains(now.weekday);
+        final String todayStatus = isWorkoutDay
+            ? 'Hari Latihan • Jadwal ${st.workoutReminderTimeLabel}'
+            : 'Hari Pemulihan & Mobilitas (Rest Day)';
+        final Color todayStatusColor =
+            isWorkoutDay ? Star.workout : Star.study;
 
         return ListView(
           physics: const BouncingScrollPhysics(),
@@ -147,6 +138,67 @@ class WorkoutPage extends StatelessWidget {
                 ],
               ),
             ),
+
+            // ============================================================
+            // RINGKASAN STATUS & TARGET LATIHAN HARI INI
+            // ============================================================
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: todayStatusColor.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: todayStatusColor.withValues(alpha: .28),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: todayStatusColor.withValues(alpha: .15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      isWorkoutDay
+                          ? Icons.bolt_rounded
+                          : Icons.self_improvement_rounded,
+                      color: todayStatusColor,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          todayStatus,
+                          style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: todayStatusColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Target: ${st.fitnessGoal == 'muscle_gain' ? 'Muscle Gain' : st.fitnessGoal == 'fat_loss' ? 'Fat Loss' : 'Maintain'} · Jadwal: ${st.workoutReminderDaysLabel}',
+                          style: const TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Star.mut,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // ============================================================
             // HERO SHORTCUT: CHOICE PLAN (TENTUKAN SENDIRI LATIHAN HARI INI)

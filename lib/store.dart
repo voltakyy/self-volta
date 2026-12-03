@@ -504,8 +504,77 @@ class AppState extends ChangeNotifier {
   String notifCustomUri = '';
   int notifChannelGen = 0;
 
+  // Setelan nada KHUSUS notifikasi sholat (terpisah dari To-Do agar bisa
+  // memakai nada adzan pilihan sendiri).
+  String prayerNotifSound = 'sistem';
+  String prayerNotifCustomName = '';
+  String prayerNotifCustomUri = '';
+  int prayerChannelGen = 0;
+
   bool get hasCustomAlarm => customAlarmName.trim().isNotEmpty;
   bool get hasCustomSystemNotif => customNotifSystemName.trim().isNotEmpty;
+  bool get hasPrayerCustomSound => prayerNotifCustomName.trim().isNotEmpty;
+
+  Future<void> setPrayerNotifSound(String sound) async {
+    if (!notifSounds.contains(sound)) return;
+    prayerNotifSound = sound;
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+      prayerSound: prayerNotifSound,
+      prayerCustomUri: prayerNotifCustomUri,
+      prayerChannelGen: prayerChannelGen,
+    );
+    notifyListeners();
+    await save();
+    await TodoNotif.syncPrayers();
+  }
+
+  Future<void> setPrayerCustomSound(
+    String name,
+    String uri, {
+    bool isSystem = false,
+  }) async {
+    prayerNotifCustomName = name.trim();
+    prayerNotifCustomUri = uri.trim();
+    prayerChannelGen++;
+    prayerNotifSound = isSystem ? 'hp' : 'kustom';
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+      prayerSound: prayerNotifSound,
+      prayerCustomUri: prayerNotifCustomUri,
+      prayerChannelGen: prayerChannelGen,
+    );
+    notifyListeners();
+    await save();
+    await TodoNotif.syncPrayers();
+  }
+
+  Future<void> clearPrayerCustomSound() async {
+    prayerNotifCustomName = '';
+    prayerNotifCustomUri = '';
+    prayerChannelGen++;
+    if (prayerNotifSound == 'kustom' || prayerNotifSound == 'hp') {
+      prayerNotifSound = 'sistem';
+    }
+    TodoNotif.configure(
+      sound: notifSound,
+      vibrate: notifVibrate,
+      customUri: notifCustomUri,
+      channelGen: notifChannelGen,
+      prayerSound: prayerNotifSound,
+      prayerCustomUri: prayerNotifCustomUri,
+      prayerChannelGen: prayerChannelGen,
+    );
+    notifyListeners();
+    await save();
+    await TodoNotif.syncPrayers();
+  }
 
   static const notifSounds = [
     'sistem',
@@ -748,16 +817,22 @@ class AppState extends ChangeNotifier {
   /// dibuka: setelah update/izin baru, jadwal lama bisa hilang dan tugas
   /// lama belum punya slot notifikasi.
   Future<void> resyncNotifications() async {
-    if (!TodoNotif.ready) return;
-    await TodoNotif.cancelAll();
-    for (final t in todos) {
-      _syncNotif(t);
+    if (TodoNotif.ready) {
+      await TodoNotif.cancelAll();
     }
-    await TodoNotif.syncWorkout(
-      on: workoutReminderOn,
-      days: workoutReminderDays,
-      timeMin: workoutReminderMin,
-    );
+    for (final t in todos) {
+      if (t.alarm || TodoNotif.ready) {
+        await _syncNotifFuture(t);
+      }
+    }
+    if (TodoNotif.ready) {
+      await TodoNotif.syncWorkout(
+        on: workoutReminderOn,
+        days: workoutReminderDays,
+        timeMin: workoutReminderMin,
+      );
+      await TodoNotif.syncPrayers();
+    }
   }
 
   double get bmi {
@@ -1216,6 +1291,10 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = '';
     notifCustomUri = '';
     notifChannelGen = 0;
+    prayerNotifSound = 'sistem';
+    prayerNotifCustomName = '';
+    prayerNotifCustomUri = '';
+    prayerChannelGen = 0;
     await AlarmAudio.clearCustom();
     notifyListeners();
   }
@@ -1389,6 +1468,10 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = '';
     notifCustomUri = '';
     notifChannelGen = 0;
+    prayerNotifSound = 'sistem';
+    prayerNotifCustomName = '';
+    prayerNotifCustomUri = '';
+    prayerChannelGen = 0;
     studySubjects = [];
     studySessions = [];
     final now = DateTime.now();
@@ -1464,11 +1547,20 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = (j['customNotifSystemName'] as String? ?? '').trim();
     notifCustomUri = (j['notifCustomUri'] as String? ?? '').trim();
     notifChannelGen = j['notifChannelGen'] as int? ?? 0;
+    final ps = j['prayerNotifSound'] as String?;
+    prayerNotifSound =
+        (ps != null && notifSounds.contains(ps)) ? ps : 'sistem';
+    prayerNotifCustomName = (j['prayerNotifCustomName'] as String? ?? '').trim();
+    prayerNotifCustomUri = (j['prayerNotifCustomUri'] as String? ?? '').trim();
+    prayerChannelGen = j['prayerChannelGen'] as int? ?? 0;
     TodoNotif.configure(
       sound: notifSound,
       vibrate: notifVibrate,
       customUri: notifCustomUri,
       channelGen: notifChannelGen,
+      prayerSound: prayerNotifSound,
+      prayerCustomUri: prayerNotifCustomUri,
+      prayerChannelGen: prayerChannelGen,
     );
     studySubjects = (j['studySubjects'] as List? ?? [])
         .map((e) => StudySubject.fromJson(e as Map<String, dynamic>))
@@ -1589,6 +1681,10 @@ class AppState extends ChangeNotifier {
     'customNotifSystemName': customNotifSystemName,
     'notifCustomUri': notifCustomUri,
     'notifChannelGen': notifChannelGen,
+    'prayerNotifSound': prayerNotifSound,
+    'prayerNotifCustomName': prayerNotifCustomName,
+    'prayerNotifCustomUri': prayerNotifCustomUri,
+    'prayerChannelGen': prayerChannelGen,
     'studySubjects': studySubjects.map((s) => s.toJson()).toList(),
     'studySessions': studySessions.map((s) => s.toJson()).toList(),
     'xp': xp,
@@ -1908,6 +2004,12 @@ class AppState extends ChangeNotifier {
       txns.where((t) => t.kat != 'masuk').fold(0, (a, t) => a + t.jml);
   int get totalIn =>
       txns.where((t) => t.kat == 'masuk').fold(0, (a, t) => a + t.jml);
+  int get monthOut => txns
+      .where((t) => t.bln == selKey && t.kat != 'masuk')
+      .fold(0, (a, t) => a + t.jml);
+  int get monthIn => txns
+      .where((t) => t.bln == selKey && t.kat == 'masuk')
+      .fold(0, (a, t) => a + t.jml);
   int txnByDay(int h) => txns
       .where((t) => t.bln == selKey && t.hari == h && t.kat != 'masuk')
       .fold(0, (a, t) => a + t.jml);
@@ -1917,6 +2019,8 @@ class AppState extends ChangeNotifier {
   List<Txn> get txnsSel => txns.where((t) => t.bln == selKey).toList();
   int get sisa => income + totalIn - totalOut;
   int get sisaBudget => budget - totalOut;
+  int get monthSisa => income + monthIn - monthOut;
+  int get monthSisaBudget => budget - monthOut;
 
   /// Mengembalikan id Txn yang dibuat (untuk pelacakan, mis. pembelian bumbu).
   Future<int> addTxn(
@@ -2181,22 +2285,25 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Kirim sinkronisasi jadwal OS (awaitable).
+  Future<void> _syncNotifFuture(SvTask t) {
+    return TodoNotif.sync(
+      id: t.id,
+      title: t.title,
+      note: t.note,
+      dateKey: dateOf(t),
+      timeMin: t.timeMin,
+      reminder: t.reminder,
+      done: t.done,
+      sound: t.sound,
+      alarm: t.alarm,
+      repeat: t.repeat,
+    );
+  }
+
   /// Kirim sinkronisasi jadwal OS (fire-and-forget).
   void _syncNotif(SvTask t) {
-    unawaited(
-      TodoNotif.sync(
-        id: t.id,
-        title: t.title,
-        note: t.note,
-        dateKey: dateOf(t),
-        timeMin: t.timeMin,
-        reminder: t.reminder,
-        done: t.done,
-        sound: t.sound,
-        alarm: t.alarm,
-        repeat: t.repeat,
-      ),
-    );
+    unawaited(_syncNotifFuture(t));
   }
 
   Future<void> addTodo(SvTask t) async {
@@ -2276,7 +2383,19 @@ class AppState extends ChangeNotifier {
       await toggleTodo(id);
     }
     _addRoutineMark(todos[i], todayKey);
-    await save();
+    await flushNow();
+  }
+
+  /// Jika user menutup/menolak alarm berulang tanpa menekan "Selesaikan",
+  /// pastikan jadwal pengulangan berikutnya tetap dibuat agar alarm besok tidak hilang.
+  Future<void> dismissTodoFromAlarm(int id) async {
+    final i = todos.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final t = todos[i];
+    if (t.repeat.isNotEmpty) {
+      _spawnNextOccurrence(t);
+      await flushNow();
+    }
   }
 
   void _addRoutineMark(SvTask t, String date) {
@@ -2304,17 +2423,36 @@ class AppState extends ChangeNotifier {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day);
     var base = DateTime.tryParse(dateOf(t)) ?? start;
-    if (base.isBefore(start)) base = start;
+    base = DateTime(base.year, base.month, base.day);
     switch (t.repeat) {
       case 'harian':
-        base = base.add(const Duration(days: 1));
+        if (!base.isAfter(start)) {
+          base = start.add(const Duration(days: 1));
+        } else {
+          base = base.add(const Duration(days: 1));
+        }
       case 'mingguan':
-        base = base.add(const Duration(days: 7));
+        // Pertahankan hari-dalam-minggu asli (mis. Selasa tetap Selasa).
+        if (!base.isAfter(start)) {
+          final daysBehind = start.difference(base).inDays;
+          final weeks = (daysBehind ~/ 7) + 1;
+          base = base.add(Duration(days: 7 * weeks));
+        } else {
+          base = base.add(const Duration(days: 7));
+        }
       case 'bulanan':
-        final y = base.year;
-        final m = base.month + 1;
-        final last = DateTime(y, m + 1, 0).day;
-        base = DateTime(y, m, base.day.clamp(1, last));
+        final origDay = base.day;
+        var y = base.year;
+        var m = base.month;
+        do {
+          m += 1;
+          if (m > 12) {
+            m = 1;
+            y += 1;
+          }
+          final last = DateTime(y, m + 1, 0).day;
+          base = DateTime(y, m, origDay.clamp(1, last));
+        } while (!base.isAfter(start));
       default:
         return null;
     }
@@ -2363,15 +2501,23 @@ class AppState extends ChangeNotifier {
     if (i < 0) return;
     final n = DateTime.now().add(Duration(minutes: minutes));
     final t = todos[i];
-    todos[i] = t.copyWith(
-      date: _dKey(n),
+    // Jangan ubah jam asli pada tugas berulang agar alarm besok tetap di jam semula.
+    if (t.repeat.isNotEmpty) {
+      _spawnNextOccurrence(t);
+      await flushNow();
+    }
+    await TodoNotif.sync(
+      id: t.id,
+      title: t.title,
+      note: t.note,
+      dateKey: _dKey(n),
       timeMin: n.hour * 60 + n.minute,
       reminder: true,
       done: false,
-      doneAt: '',
+      sound: t.sound,
+      alarm: t.alarm,
+      repeat: t.repeat,
     );
-    await save();
-    _syncNotif(todos[i]);
   }
 
   /// Empat tugas contoh saat pertama kali aplikasi dibuka.

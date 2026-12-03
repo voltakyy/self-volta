@@ -173,7 +173,7 @@ class _HomePageState extends State<HomePage>
                     const SizedBox(height: 18),
                     _sectionLabel('Pilar Harian'),
                     const SizedBox(height: 10),
-                    _pilarGrid(now, st),
+                    _pilarGrid(now, st, todayTasks),
                     const SizedBox(height: 16),
                     _habitStrip(habits),
                     const SizedBox(height: 18),
@@ -924,14 +924,14 @@ class _HomePageState extends State<HomePage>
   }
 
   // ------------------------------------------------------- pilar harian
-  Widget _pilarGrid(DateTime now, AppState st) {
+  Widget _pilarGrid(DateTime now, AppState st, List<SvTask> todayTasks) {
     return Column(
       children: [
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(flex: 2, child: _workoutCard(now, st)),
+              Expanded(flex: 2, child: _jadwalCard(now, todayTasks)),
               const SizedBox(width: 10),
               Expanded(flex: 1, child: _airCard(now, st)),
             ],
@@ -952,205 +952,257 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  Widget _workoutCard(DateTime now, AppState st) {
-    final session = switch (now.weekday) {
-      DateTime.monday => SESSIONS[0],
-      DateTime.wednesday => SESSIONS[1],
-      DateTime.friday => SESSIONS[2],
-      _ => null,
-    };
-    final title = switch (now.weekday) {
-      DateTime.monday => 'Pull & Push',
-      DateTime.wednesday => 'Wide & Legs',
-      DateTime.friday => 'Full Body',
-      _ => 'Pemulihan',
-    };
-    final subtitle = switch (now.weekday) {
-      DateTime.monday => 'Pull-up · Push-up · Squat',
-      DateTime.wednesday => 'Pull-up · Dip · Lunges',
-      DateTime.friday => 'Pull-up · Pike · Plank',
-      _ => 'Jalan · Mobilitas · Napas',
-    };
-    final total = session?.ex.length ?? 4;
-    final gpsToday = st.activitiesToday;
-    final gpsMeters = gpsToday.fold(0.0, (s, a) => s + a.distanceM);
-    final gpsLine = gpsToday.isEmpty
-        ? null
-        : '${gpsToday.first.type.shortLabel} '
-              '${(gpsMeters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
-    var done = 0;
-    if (session != null) {
-      for (var i = 0; i < session.ex.length; i++) {
-        if (st.workoutDone['${session.id}_$i'] == true) done++;
+  Widget _jadwalCard(DateTime now, List<SvTask> todayTasks) {
+    final nowMin = now.hour * 60 + now.minute;
+    final open = todayTasks.where((t) => !t.done).toList();
+    SvTask? next;
+    for (final t in open) {
+      if (t.timeMin >= nowMin) {
+        next = t;
+        break;
       }
     }
-    return Container(
-      decoration: Neu.raised(r: 20, d: 4),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            iosTapBuzz();
-            widget.onNavigate('workout');
-          },
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'WORKOUT',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 10,
-                    letterSpacing: 0.7,
-                    fontWeight: FontWeight.w800,
-                    color: Star.mut,
-                  ),
-                ),
+    next ??= open.isNotEmpty ? open.first : null;
+
+    final total = todayTasks.length;
+    final done = todayTasks.where((t) => t.done).length;
+    final timeStr = (next != null && next.timeMin >= 0)
+        ? '${(next.timeMin ~/ 60).toString().padLeft(2, '0')}.${(next.timeMin % 60).toString().padLeft(2, '0')}'
+        : null;
+    final title = next?.title ?? (total == 0 ? 'Hari kosong' : 'Semua selesai');
+    final subtitle = next != null
+        ? '${timeStr != null ? '$timeStr · ' : ''}${open.length} agenda tersisa'
+        : (total == 0 ? 'Belum ada jadwal hari ini' : '$done/$total agenda tuntas');
+
+    const sharpAll = BorderRadius.zero;
+    const cardBg = Color(0xFFEFF6FF);
+    const cardBorder = Color(0xFFBFDBFE);
+    const inkNavy = Color(0xFF14213D);
+    const royalBlue = Color(0xFF1D4ED8);
+    const subSlate = Color(0xFF475569);
+    final upcoming = open.take(2).toList();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFDBEAFE), cardBg],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Star.workoutSoft,
-                  borderRadius: BorderRadius.circular(999),
+              borderRadius: sharpAll,
+              border: Border.all(color: cardBorder, width: 0.7),
+              boxShadow: [
+                BoxShadow(
+                  color: inkNavy.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
-                child: Text(
-                  session == null ? 'Rest day' : '$done/$total set',
-                  maxLines: 1,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF92400E),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 16,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                        color: _navy,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 11,
-                        height: 1.3,
-                        color: _slate,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 58,
-                height: 58,
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2F6),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Image.asset(
-                  'assets/images/kettlebell.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          const SizedBox(height: 10),
-          SegmentTrack(
-            count: 4,
-            active: done.clamp(0, 4),
-            color: _navy,
-          ),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  [
-                    session == null ? 'Pemulihan' : '$done / $total gerakan',
-                    ?gpsLine,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: _navy,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              InkWell(
-                onTap: () {
-                  iosTapBuzz();
-                  widget.onNavigate('workout');
-                },
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _navy,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      session == null ? 'Jadwal' : '+ Catat',
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
               ],
             ),
+            child: ClipRRect(
+              borderRadius: sharpAll,
+              child: _AnimatedSkyBackdrop(
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: sharpAll,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      iosTapBuzz();
+                      widget.onNavigate('jadwal');
+                    },
+                    borderRadius: sharpAll,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 16, 13, 11),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'JADWAL',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 10,
+                                    letterSpacing: 0.9,
+                                    fontWeight: FontWeight.w800,
+                                    color: royalBlue,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: next != null ? royalBlue : Star.success,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  timeStr ?? (total == 0 ? 'Kosong' : 'Tuntas'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.94),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: cardBorder,
+                                width: 0.6,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                    color: inkNavy,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  upcoming.length > 1
+                                      ? 'Berikutnya: ${upcoming[1].title}'
+                                      : subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11,
+                                    color: subSlate,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          const SizedBox(height: 10),
+                          SegmentTrack(
+                            count: total == 0 ? 4 : total.clamp(1, 6),
+                            active: total == 0
+                                ? 0
+                                : ((done / total) * total.clamp(1, 6)).round(),
+                            color: royalBlue,
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Text(
+                                total == 0
+                                    ? 'Belum ada jadwal'
+                                    : '$done/$total tuntas',
+                                style: const TextStyle(
+                                  fontFamily: 'Manrope',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: inkNavy,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: inkNavy,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Text(
+                                  'Buka',
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
+          // Elemen unik melayang di pojok atas kiri membungkus kata NEXT
+          Positioned(
+            top: -11,
+            left: 10,
+            child: Transform.rotate(
+              angle: -0.04,
+              child: CustomPaint(
+                painter: _FloatingTagPainter(
+                  fill: inkNavy,
+                  accent: royalBlue,
+                  shadow: inkNavy.withValues(alpha: 0.22),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 4, 13, 5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: next != null
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF34D399),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        next != null ? 'NEXT' : 'DONE',
+                        style: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1276,18 +1328,22 @@ class _HomePageState extends State<HomePage>
     final dailyLimit = (budget / daysInMonth).round().clamp(1, 100000000);
     final over = sisa < 0 || (budget > 0 && monthOut > budget);
 
+    const sharpRight = BorderRadius.only(
+      topLeft: Radius.circular(20),
+      bottomLeft: Radius.circular(20),
+    );
     return Container(
-      decoration: Neu.raised(r: 20, d: 4),
+      decoration: Neu.raised(r: 20, d: 4).copyWith(borderRadius: sharpRight),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: sharpRight,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
             iosTapBuzz();
             widget.onNavigate('keuangan');
           },
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: sharpRight,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(13, 12, 13, 11),
             child: Column(
@@ -1483,10 +1539,14 @@ class _HomePageState extends State<HomePage>
     final todayMin = _studyMinutesToday(st);
     const target = 50;
     final progress = (todayMin / target).clamp(0.0, 1.0);
+    const sharpLeft = BorderRadius.only(
+      topRight: Radius.circular(20),
+      bottomRight: Radius.circular(20),
+    );
     return Container(
       decoration: BoxDecoration(
         color: _navy,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: sharpLeft,
         boxShadow: [
           BoxShadow(
             color: _navy.withValues(alpha: 0.22),
@@ -1497,14 +1557,14 @@ class _HomePageState extends State<HomePage>
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: sharpLeft,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
             iosTapBuzz();
             widget.onNavigate('study');
           },
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: sharpLeft,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(11, 12, 11, 11),
             child: Column(
@@ -2425,6 +2485,118 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  Widget _nextUpCard(DateTime now, List<SvTask> todayTasks) {
+    final nowMin = now.hour * 60 + now.minute;
+    final open = todayTasks.where((t) => !t.done).toList();
+    SvTask? next;
+    for (final t in open) {
+      if (t.timeMin >= nowMin) {
+        next = t;
+        break;
+      }
+    }
+    next ??= open.isNotEmpty ? open.first : null;
+
+    final hasNext = next != null;
+    final timeStr = hasNext && next.timeMin >= 0
+        ? '${(next.timeMin ~/ 60).toString().padLeft(2, '0')}.${(next.timeMin % 60).toString().padLeft(2, '0')}'
+        : null;
+    final diffMin = (hasNext && next.timeMin >= nowMin)
+        ? next.timeMin - nowMin
+        : -1;
+    final countdown = diffMin >= 60
+        ? '${diffMin ~/ 60}j ${diffMin % 60}m lagi'
+        : diffMin > 0
+            ? '$diffMin mnt lagi'
+            : diffMin == 0
+                ? 'Sekarang'
+                : 'Hari ini';
+
+    return PopTap(
+      onTap: () => widget.onNavigate('jadwal'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: _card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: hasNext
+                ? _navyFill.withValues(alpha: .28)
+                : _border,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: (hasNext ? _navyFill : Star.success).withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(
+                hasNext ? Icons.schedule_rounded : Icons.check_circle_rounded,
+                color: hasNext ? _navyFill : Star.success,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasNext ? 'AGENDA BERIKUTNYA · $countdown' : 'AGENDA HARI INI',
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: hasNext ? _navyFill : Star.success,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    hasNext ? next.title : 'Semua agenda hari ini selesai!',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: _navy,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (timeStr != null) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _navyFill.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  timeStr,
+                  style: const TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: _navyFill,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, size: 18, color: _slate),
+          ],
+        ),
+      ),
+    );
+  }
+
   // --------------------------------------------------------------- helpers
   Widget _sectionLabel(String text, {Widget? trailing}) {
     return Row(
@@ -2632,11 +2804,14 @@ class _HomePageState extends State<HomePage>
                                   ? 'Pemasukan'
                                   : 'Pengeluaran harian')
                             : note.text.trim();
+                        final nowMonth =
+                            '${n.year}-${n.month.toString().padLeft(2, '0')}';
                         await AppState.I.addTxn(
                           desc,
                           value,
                           hari: n.day,
                           kat: cat,
+                          bln: nowMonth,
                         );
                         AppState.I.addXp(15);
                         if (ctx.mounted) Navigator.pop(ctx);
@@ -3012,6 +3187,199 @@ class _HomePageState extends State<HomePage>
 }
 
 // ---------------------------------------------------------------- data kecil
+class _AnimatedSkyBackdrop extends StatefulWidget {
+  final Widget child;
+  const _AnimatedSkyBackdrop({required this.child});
+
+  @override
+  State<_AnimatedSkyBackdrop> createState() => _AnimatedSkyBackdropState();
+}
+
+class _AnimatedSkyBackdropState extends State<_AnimatedSkyBackdrop> {
+  Timer? _timer;
+  double _t = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
+      if (!mounted) return;
+      setState(() {
+        _t = (_t + 0.0028) % 1.0;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _SkyBackdropPainter(t: _t),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _SkyBackdropPainter extends CustomPainter {
+  final double t;
+  const _SkyBackdropPainter({required this.t});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    void drawCloud(double cx, double cy, double scale, double alpha) {
+      final p = Paint()..color = Colors.white.withValues(alpha: alpha);
+      canvas.drawCircle(Offset(cx, cy), 18 * scale, p);
+      canvas.drawCircle(Offset(cx - 14 * scale, cy + 4 * scale), 13 * scale, p);
+      canvas.drawCircle(Offset(cx + 15 * scale, cy + 4 * scale), 14 * scale, p);
+    }
+
+    // 3 awan di posisi berbeda yang melayang pelan dari kiri ke kanan
+    final c1x = ((t * 0.6 + 0.72) % 1.35) * w - w * 0.15;
+    final c2x = ((t * 0.9 + 0.18) % 1.35) * w - w * 0.15;
+    final c3x = ((t * 0.45 + 0.45) % 1.35) * w - w * 0.15;
+    drawCloud(c1x, h * 0.17, 1.05, 0.56);
+    drawCloud(c2x, h * 0.48, 0.80, 0.40);
+    drawCloud(c3x, h * 0.84, 0.95, 0.42);
+
+    // Garis angin berputar (swirl loop di tengah, lurus saat masuk & keluar)
+    final windPaint = Paint()
+      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.55)
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i < 2; i++) {
+      final phase = (t * 1.35 + i * 0.50) % 1.0;
+      final wx = phase * (w + 90) - 65;
+      final wy = h * (0.28 + i * 0.44);
+      // Kekuatan pusaran memuncak saat angin berada di tengah kartu
+      final swirl = math.sin(phase * math.pi).clamp(0.0, 1.0);
+      final r = 5.5 * swirl;
+      final windPath = Path()
+        ..moveTo(wx, wy)
+        ..lineTo(wx + 18, wy)
+        ..cubicTo(
+          wx + 24 + r,
+          wy - r * 1.4,
+          wx + 24 - r,
+          wy - r * 1.4,
+          wx + 20,
+          wy,
+        )
+        ..lineTo(wx + 42, wy);
+      canvas.drawPath(windPath, windPaint);
+    }
+
+    // Daun dinamis: berayun, berputar 3D (flutter), dan mengikuti embusan angin
+    void drawLeaf(double phase, double baseY, double speedBias, double scale, Color col, double seed) {
+      final p = (phase + seed) % 1.0;
+      // Percepatan halus saat terkena hembusan angin di tengah
+      final gust = math.sin(p * math.pi);
+      final x = (p + gust * 0.04 * speedBias) * (w + 36) - 18;
+      final y = h * baseY +
+          math.sin(p * math.pi * 5 + seed * 8) * (7.0 + gust * 4.0) +
+          math.cos(p * math.pi * 2.5) * 3.0;
+      final angle = math.sin(p * math.pi * 7 + seed * 6) * 0.85 + p * 2.4 * speedBias;
+      // Efek membalik 3D saat tertiup angin
+      final tiltY = (0.45 + 0.55 * math.cos(p * math.pi * 9 + seed * 10)).abs().clamp(0.32, 1.0);
+
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(angle);
+      canvas.scale(1.0, tiltY);
+      final leaf = Path()
+        ..moveTo(-7 * scale, 0)
+        ..quadraticBezierTo(-1 * scale, -5.2 * scale, 7.5 * scale, 0)
+        ..quadraticBezierTo(-1 * scale, 5.2 * scale, -7 * scale, 0)
+        ..close();
+      canvas.drawPath(leaf, Paint()..color = col);
+      // Tangkai & tulang daun tipis agar arah putarnya terlihat jelas
+      canvas.drawLine(
+        Offset(-8.5 * scale, 0),
+        Offset(5.5 * scale, 0),
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.45)
+          ..strokeWidth = 0.9 * scale
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.restore();
+    }
+
+    // 3 sesi daun berbeda yang terus bergantian
+    final lBase = t * 1.15;
+    drawLeaf(lBase, 0.22, 1.0, 1.05, const Color(0xFF34D399).withValues(alpha: 0.78), 0.00);
+    drawLeaf(lBase, 0.70, -1.0, 0.88, const Color(0xFF60A5FA).withValues(alpha: 0.70), 0.14);
+
+    drawLeaf(lBase, 0.36, 1.1, 0.96, const Color(0xFF10B981).withValues(alpha: 0.68), 0.36);
+    drawLeaf(lBase, 0.84, -0.9, 0.80, const Color(0xFF93C5FD).withValues(alpha: 0.78), 0.50);
+
+    drawLeaf(lBase, 0.52, 0.85, 0.92, const Color(0xFF059669).withValues(alpha: 0.62), 0.72);
+    drawLeaf(lBase, 0.16, -1.1, 0.76, const Color(0xFF38BDF8).withValues(alpha: 0.68), 0.86);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SkyBackdropPainter oldDelegate) =>
+      oldDelegate.t != t;
+}
+
+class _FloatingTagPainter extends CustomPainter {
+  final Color fill;
+  final Color accent;
+  final Color shadow;
+
+  const _FloatingTagPainter({
+    required this.fill,
+    required this.accent,
+    required this.shadow,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    const cut = 7.0;
+
+    // Bentuk tag miring/terpotong di sudut kanan bawah (gaya sticker/ribbon melayang)
+    final path = Path()
+      ..moveTo(0, 3)
+      ..lineTo(3, 0)
+      ..lineTo(w - 2, 0)
+      ..lineTo(w, 2)
+      ..lineTo(w - cut, h)
+      ..lineTo(0, h)
+      ..close();
+
+    canvas.drawShadow(path, shadow, 5.0, false);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = fill
+        ..style = PaintingStyle.fill,
+    );
+    // Garis aksen tipis di sisi bawah tag agar tampak timbul
+    canvas.drawLine(
+      Offset(0, h),
+      Offset(w - cut, h),
+      Paint()
+        ..color = accent
+        ..strokeWidth = 2.0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FloatingTagPainter old) =>
+      old.fill != fill || old.accent != accent || old.shadow != shadow;
+}
+
 class _Habit {
   final String title;
   final String subtitle;
@@ -3381,6 +3749,122 @@ class _RoutineSheetState extends State<_RoutineSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Kartu dasar Pilar Harian: label, badge semantik, isi, dan aksi bawah.
+class _PilarCard extends StatelessWidget {
+  final String label;
+  final String badge;
+  final Color badgeBg;
+  final Color badgeFg;
+  final Color badgeBorder;
+  final Color accent;
+  final String action;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _PilarCard({
+    required this.label,
+    required this.badge,
+    required this.badgeBg,
+    required this.badgeFg,
+    required this.badgeBorder,
+    required this.accent,
+    required this.action,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
+      decoration: Neu.raised(r: 16, d: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 5,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                style: const TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 9.5,
+                  letterSpacing: 0.7,
+                  fontWeight: FontWeight.w800,
+                  color: Star.mut,
+                ),
+              ),
+              Container(
+                constraints: const BoxConstraints(maxWidth: 66),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: badgeBorder),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    badge,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: badgeFg,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Expanded(child: child),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(9),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+              decoration: BoxDecoration(
+                color: Star.fill,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: Star.line),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        action,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Star.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Icon(Icons.arrow_forward_rounded, size: 12, color: accent),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -3925,26 +4409,22 @@ class _WeatherHeroState extends State<_WeatherHero> {
   }
 
   Widget _weatherLoading() {
+    final skColor = Colors.white.withValues(alpha: .28);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Memuat cuaca…',
-          style: TextStyle(
-            fontFamily: 'Manrope',
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Colors.white.withValues(alpha: .9),
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          'Mengikuti kota sholat',
-          style: TextStyle(
-            fontFamily: 'Manrope',
-            fontSize: 8.5,
-            color: Colors.white.withValues(alpha: .65),
-          ),
+        SkeletonBox(width: 64, height: 24, radius: 7, color: skColor),
+        const SizedBox(height: 6),
+        SkeletonBox(width: 96, height: 10, radius: 5, color: skColor),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            SkeletonBox(width: 28, height: 18, radius: 5, color: skColor),
+            const SizedBox(width: 6),
+            SkeletonBox(width: 28, height: 18, radius: 5, color: skColor),
+            const SizedBox(width: 6),
+            SkeletonBox(width: 28, height: 18, radius: 5, color: skColor),
+          ],
         ),
       ],
     );
@@ -4571,7 +5051,6 @@ class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
   int _lastScrollDir = 1;
   Duration? _lastElapsed;
   int _lastImpulseMs = 0;
-  int _ticksSinceImpulse = 0;
 
   @override
   void initState() {
@@ -4638,7 +5117,6 @@ class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
   }
 
   void _ensureTicker() {
-    _ticksSinceImpulse = 0;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _waterLevel = widget.fillFraction;
       _tilt = 0;
@@ -4660,35 +5138,27 @@ class _BeakerWaterWidgetState extends State<_BeakerWaterWidget>
         ? 16.0
         : (elapsed - _lastElapsed!).inMicroseconds / 1000.0;
     _lastElapsed = elapsed;
-    final dtNorm = (dtMs / 16.6667).clamp(0.4, 1.5);
+    final dtNorm = (dtMs / 16.6667).clamp(0.4, 2.5);
 
     _phase += 0.056 * dtNorm;
     _waterLevel +=
-        (widget.fillFraction - _waterLevel) * math.min(0.4, 0.14 * dtNorm);
-    _tiltVel = (_tiltVel + (-0.068 * _tilt) * dtNorm) *
-        math.pow(0.93, dtNorm).toDouble();
-    _tilt = (_tilt + _tiltVel * dtNorm) * math.pow(0.98, dtNorm).toDouble();
-    _bobVel = (_bobVel + (-0.095 * _bobY) * dtNorm) *
-        math.pow(0.90, dtNorm).toDouble();
-    _bobY = (_bobY + _bobVel * dtNorm) * math.pow(0.97, dtNorm).toDouble();
-    _waveEnergy *= math.pow(0.93, dtNorm).toDouble();
-    if (_waveEnergy < 0.03) _waveEnergy = 0;
+        (widget.fillFraction - _waterLevel) * math.min(0.4, 0.12 * dtNorm);
+    _tiltVel += (-0.068 * _tilt - 0.056 * _tiltVel) * dtNorm;
+    _tilt += _tiltVel * dtNorm;
+    _bobVel += (-0.095 * _bobY - 0.14 * _bobVel) * dtNorm;
+    _bobY += _bobVel * dtNorm;
+    _waveEnergy *= math.pow(0.955, dtNorm).toDouble();
+    if (_waveEnergy < 0.02) _waveEnergy = 0;
 
     setState(() {});
-    _ticksSinceImpulse++;
 
-    final settled = _ticksSinceImpulse >= 90 ||
-        (_waveEnergy == 0 &&
-            _tilt.abs() < 0.04 &&
-            _tiltVel.abs() < 0.04 &&
-            _bobY.abs() < 0.04 &&
-            (widget.fillFraction - _waterLevel).abs() < 0.005);
+    final settled = _waveEnergy == 0 &&
+        _tilt.abs() < 0.03 &&
+        _tiltVel.abs() < 0.03 &&
+        _bobY.abs() < 0.03 &&
+        (widget.fillFraction - _waterLevel).abs() < 0.004;
     if (settled && _ticker.isActive) {
       _waterLevel = widget.fillFraction;
-      _tilt = 0;
-      _tiltVel = 0;
-      _bobY = 0;
-      _bobVel = 0;
       _ticker.stop();
     }
   }

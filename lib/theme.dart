@@ -14,12 +14,12 @@ import 'package:flutter/services.dart';
 ///  * Radius 16 untuk kartu, 12–14 untuk kontrol. Tanpa ungu, tanpa glow.
 class Star {
   // --- Permukaan ---------------------------------------------------------
-  static const bg = Color(0xFFF8FAFC);
+  static const bg = Color(0xFFEAEFF5);
   static const canvas = bg;
   static const deepSpace = Color(0xFF0B2A31);
-  static const sunken = Color(0xFFF1F5F9);
+  static const sunken = Color(0xFFDFE6EE);
   static const surface = Color(0xFFFFFFFF);
-  static const surface2 = Color(0xFFF1F5F9);
+  static const surface2 = Color(0xFFE2E8F0);
   static const overlay = Color(0xFFCBD5E1);
 
   // --- Aksen & semantik --------------------------------------------------
@@ -56,18 +56,18 @@ class Star {
   static const study = Color(0xFF0D9488);
   static const studySoft = Color(0xFFF0FDFA);
 
-  // --- Teks (kontras di atas putih: ink 11:1, mut 4.8:1, faint 3.1:1) ----
+  // --- Teks (kontras di atas putih: ink 11.6:1, mut 7.6:1, faint 6.4:1) --
   static const ink = Color(0xFF143E48);
-  static const mut = Color(0xFF6B7280);
-  static const faint = Color(0xFF8A94A6);
+  static const mut = Color(0xFF475569);
+  static const faint = Color(0xFF526071);
 
   /// Garis rambut & isian.
-  static const line = Color(0xFFE2E8F0);
-  static const lineSoft = Color(0xFFEDF1F5);
-  static const fill = Color(0xFFF8FAFC);
-  static const fillStrong = Color(0xFFF1F5F9);
+  static const line = Color(0xFFCBD5E1);
+  static const lineSoft = Color(0xFFDCE3EC);
+  static const fill = Color(0xFFF1F5F9);
+  static const fillStrong = Color(0xFFE2E8F0);
   static const cardBorder = line;
-  static const track = Color(0xFFE2E8F0);
+  static const track = Color(0xFFCBD5E1);
 
   /// Bayangan lembut pengganti glow. Dibiarkan berwarna aksen agar
   /// call-site lama tetap valid, tetapi opacity-nya sangat rendah.

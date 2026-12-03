@@ -352,7 +352,8 @@ class KeuanganPage extends StatelessWidget {
       builder: (context, _) {
         final st = AppState.I;
         final budget = st.budget;
-        final totalOut = st.totalOut;
+        final totalOut = st.monthOut;
+        final sisaBudget = st.monthSisaBudget;
         final double usedRatio = budget > 0
             ? (totalOut / budget).clamp(0.0, 1.0)
             : 0.0;
@@ -365,9 +366,9 @@ class KeuanganPage extends StatelessWidget {
         final daysLeft = isCurrentMonth
             ? (dim - now.day + 1).clamp(1, 31)
             : dim;
-        final jatahHarian = st.sisaBudget <= 0
+        final jatahHarian = sisaBudget <= 0
             ? 0
-            : (st.sisaBudget / daysLeft).floor();
+            : (sisaBudget / daysLeft).floor();
         final pianoPct = (st.pianoTotal / PIANO_TARGET).clamp(0.0, 1.0);
 
         Widget metric(String label, String value) {
@@ -475,7 +476,7 @@ class KeuanganPage extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        rp(st.sisaBudget),
+                        rp(sisaBudget),
                         maxLines: 1,
                         style: const TextStyle(
                           fontFamily: 'Manrope',
@@ -515,7 +516,7 @@ class KeuanganPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        metric('Masuk', rp(st.totalIn)),
+                        metric('Masuk', rp(st.monthIn)),
                         Container(
                           width: 1,
                           height: 28,
@@ -529,7 +530,7 @@ class KeuanganPage extends StatelessWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 12),
                           color: Star.ink.withValues(alpha: 0.07),
                         ),
-                        metric('Pegangan', rp(st.sisa)),
+                        metric('Pegangan', rp(st.monthSisa)),
                       ],
                     ),
                   ],

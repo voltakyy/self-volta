@@ -172,6 +172,7 @@ class _AlarmPageState extends State<AlarmPage> {
     HapticFeedback.selectionClick();
     await AlarmAudio.stop();
     await TodoNotif.cancel(widget.data.id);
+    await AppState.I.dismissTodoFromAlarm(widget.data.id);
     if (!mounted) return;
     Navigator.of(context).pop();
   }
