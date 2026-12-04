@@ -1333,11 +1333,21 @@ class _HomePageState extends State<HomePage>
       bottomLeft: Radius.circular(20),
     );
     return Container(
-      decoration: Neu.raised(r: 20, d: 4).copyWith(borderRadius: sharpRight),
-      child: Material(
-        color: Colors.transparent,
+      decoration: Neu.raised(r: 20, d: 4).copyWith(
         borderRadius: sharpRight,
-        clipBehavior: Clip.antiAlias,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF8FAFC), Color(0xFFEEF2F7)],
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: sharpRight,
+        child: _AnimatedPsShapesBackdrop(
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: sharpRight,
+            clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
             iosTapBuzz();
@@ -1532,8 +1542,12 @@ class _HomePageState extends State<HomePage>
           ),
         ),
       ),
+    ),
+    ),
     );
   }
+
+  // _studyCard follows
 
   Widget _studyCard(AppState st) {
     final todayMin = _studyMinutesToday(st);
@@ -3251,33 +3265,72 @@ class _SkyBackdropPainter extends CustomPainter {
     drawCloud(c2x, h * 0.48, 0.80, 0.40);
     drawCloud(c3x, h * 0.84, 0.95, 0.42);
 
-    // Garis angin berputar (swirl loop di tengah, lurus saat masuk & keluar)
+    // Garis angin tipis bergaya 3-lajur dengan ujung spiral (seperti referensi)
     final windPaint = Paint()
-      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.55)
-      ..strokeWidth = 1.3
+      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.62)
+      ..strokeWidth = 0.95
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    for (var i = 0; i < 2; i++) {
-      final phase = (t * 1.35 + i * 0.50) % 1.0;
-      final wx = phase * (w + 90) - 65;
-      final wy = h * (0.28 + i * 0.44);
-      // Kekuatan pusaran memuncak saat angin berada di tengah kartu
-      final swirl = math.sin(phase * math.pi).clamp(0.0, 1.0);
-      final r = 5.5 * swirl;
-      final windPath = Path()
-        ..moveTo(wx, wy)
-        ..lineTo(wx + 18, wy)
-        ..cubicTo(
-          wx + 24 + r,
-          wy - r * 1.4,
-          wx + 24 - r,
-          wy - r * 1.4,
-          wx + 20,
-          wy,
-        )
-        ..lineTo(wx + 42, wy);
-      canvas.drawPath(windPath, windPaint);
+
+    void drawWindGust(double phase, double baseY, double scale) {
+      final gx = phase * (w + 130) - 95;
+      final gy = h * baseY + math.sin(phase * math.pi * 2) * 3.0;
+      // Panjang garis memanjang saat masuk & memendek halus saat keluar
+      final vis = math.sin(phase * math.pi).clamp(0.0, 1.0);
+      if (vis < 0.05) return;
+
+      final p = Paint()
+        ..color = windPaint.color.withValues(alpha: 0.25 + 0.45 * vis)
+        ..strokeWidth = 0.95
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+
+      void drawSpiral(double sx, double sy, double len, bool up) {
+        final dir = up ? -1.0 : 1.0;
+        final path = Path()
+          ..moveTo(sx, sy)
+          ..lineTo(sx + len, sy)
+          ..cubicTo(
+            sx + len + 11 * scale,
+            sy,
+            sx + len + 14 * scale,
+            sy + dir * 13 * scale,
+            sx + len + 4 * scale,
+            sy + dir * 13 * scale,
+          )
+          ..cubicTo(
+            sx + len - 2 * scale,
+            sy + dir * 13 * scale,
+            sx + len - 2 * scale,
+            sy + dir * 6 * scale,
+            sx + len + 4 * scale,
+            sy + dir * 6 * scale,
+          );
+        canvas.drawPath(path, p);
+      }
+
+      // Garis putus-putus ekor di kiri (lajur 1 & 2)
+      canvas.drawLine(
+        Offset(gx - 14 * scale, gy - 6 * scale),
+        Offset(gx - 3 * scale, gy - 6 * scale),
+        p,
+      );
+      canvas.drawLine(
+        Offset(gx - 19 * scale, gy),
+        Offset(gx - 6 * scale, gy),
+        p,
+      );
+
+      // 3 lajur spiral: atas ke atas, tengah ke atas, bawah ke bawah
+      drawSpiral(gx + 2 * scale, gy - 6 * scale, 18 * scale, true);
+      drawSpiral(gx - 1 * scale, gy, 28 * scale, true);
+      drawSpiral(gx - 12 * scale, gy + 6 * scale, 24 * scale, false);
     }
+
+    // 3 kelompok angin bergantian di posisi berbeda biar terasa ramai & hidup
+    drawWindGust((t * 1.45) % 1.0, 0.22, 0.85);
+    drawWindGust((t * 1.45 + 0.34) % 1.0, 0.56, 0.72);
+    drawWindGust((t * 1.45 + 0.68) % 1.0, 0.83, 0.90);
 
     // Daun dinamis: berayun, berputar 3D (flutter), dan mengikuti embusan angin
     void drawLeaf(double phase, double baseY, double speedBias, double scale, Color col, double seed) {
@@ -3329,6 +3382,231 @@ class _SkyBackdropPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SkyBackdropPainter oldDelegate) =>
       oldDelegate.t != t;
+}
+
+class _PsShapeBody {
+  final int kind; // 0: △, 1: ○, 2: □, 3: ×
+  final Color color;
+  final double radius;
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double angle;
+  double vAngle;
+
+  _PsShapeBody({
+    required this.kind,
+    required this.color,
+    required this.radius,
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.angle,
+    required this.vAngle,
+  });
+}
+
+/// Latar PlayStation (△ ○ □ ×) tipis yang berputar, memantul dinding, dan
+/// saling bertumbukan elastis satu sama lain.
+class _AnimatedPsShapesBackdrop extends StatefulWidget {
+  final Widget child;
+  const _AnimatedPsShapesBackdrop({required this.child});
+
+  @override
+  State<_AnimatedPsShapesBackdrop> createState() =>
+      _AnimatedPsShapesBackdropState();
+}
+
+class _AnimatedPsShapesBackdropState extends State<_AnimatedPsShapesBackdrop> {
+  Timer? _timer;
+  Size _bounds = const Size(220, 180);
+  late final List<_PsShapeBody> _shapes;
+  int _tick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final rng = math.Random();
+    final defs = <(int, Color, double)>[
+      (0, const Color(0xFF059669), 11.5), // △ emerald
+      (1, const Color(0xFFEF4444), 11.0), // ○ coral
+      (2, const Color(0xFF2563EB), 11.0), // □ cobalt
+      (3, const Color(0xFF64748B), 10.5), // × slate
+    ];
+    _shapes = List.generate(defs.length, (i) {
+      final (kind, color, rad) = defs[i];
+      final dir = rng.nextDouble() * math.pi * 2;
+      final speed = 0.55 + rng.nextDouble() * 0.45;
+      return _PsShapeBody(
+        kind: kind,
+        color: color,
+        radius: rad,
+        x: 24.0 + i * 44.0 + rng.nextDouble() * 14.0,
+        y: 26.0 + (i % 2) * 74.0 + rng.nextDouble() * 20.0,
+        vx: math.cos(dir) * speed,
+        vy: math.sin(dir) * speed,
+        angle: rng.nextDouble() * math.pi * 2,
+        vAngle: (rng.nextBool() ? 1 : -1) * (0.018 + rng.nextDouble() * 0.022),
+      );
+    });
+
+    _timer = Timer.periodic(const Duration(milliseconds: 33), (_) {
+      if (!mounted) return;
+      _stepPhysics();
+      setState(() => _tick++);
+    });
+  }
+
+  void _stepPhysics() {
+    final w = _bounds.width;
+    final h = _bounds.height;
+    if (w < 40 || h < 40) return;
+
+    // 1. Gerak & pantulan dinding
+    for (final s in _shapes) {
+      s.x += s.vx;
+      s.y += s.vy;
+      s.angle += s.vAngle;
+
+      if (s.x - s.radius < 2) {
+        s.x = s.radius + 2;
+        s.vx = s.vx.abs();
+        s.vAngle = -s.vAngle;
+      } else if (s.x + s.radius > w - 2) {
+        s.x = w - 2 - s.radius;
+        s.vx = -s.vx.abs();
+        s.vAngle = -s.vAngle;
+      }
+
+      if (s.y - s.radius < 2) {
+        s.y = s.radius + 2;
+        s.vy = s.vy.abs();
+        s.vAngle = -s.vAngle;
+      } else if (s.y + s.radius > h - 2) {
+        s.y = h - 2 - s.radius;
+        s.vy = -s.vy.abs();
+        s.vAngle = -s.vAngle;
+      }
+    }
+
+    // 2. Tumbukan elastis antar shape (saling mental saat bertemu)
+    for (var i = 0; i < _shapes.length; i++) {
+      for (var j = i + 1; j < _shapes.length; j++) {
+        final a = _shapes[i];
+        final b = _shapes[j];
+        final dx = b.x - a.x;
+        final dy = b.y - a.y;
+        final distSq = dx * dx + dy * dy;
+        final minDist = a.radius + b.radius + 2;
+        if (distSq > 0.0001 && distSq < minDist * minDist) {
+          final dist = math.sqrt(distSq);
+          final nx = dx / dist;
+          final ny = dy / dist;
+
+          // Pisahkan agar tidak menempel
+          final overlap = (minDist - dist) * 0.5;
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+
+          // Pantulan kecepatan sepanjang garis normal tumbukan
+          final rvx = b.vx - a.vx;
+          final rvy = b.vy - a.vy;
+          final velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal < 0) {
+            final impulse = velAlongNormal;
+            a.vx += impulse * nx;
+            a.vy += impulse * ny;
+            b.vx -= impulse * nx;
+            b.vy -= impulse * ny;
+            a.vAngle = -a.vAngle;
+            b.vAngle = -b.vAngle;
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _PsShapesPainter(
+          shapes: _shapes,
+          tick: _tick,
+          onSize: (s) => _bounds = s,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _PsShapesPainter extends CustomPainter {
+  final List<_PsShapeBody> shapes;
+  final int tick;
+  final ValueChanged<Size> onSize;
+  const _PsShapesPainter({
+    required this.shapes,
+    required this.tick,
+    required this.onSize,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    onSize(size);
+    for (final s in shapes) {
+      canvas.save();
+      canvas.translate(s.x, s.y);
+      canvas.rotate(s.angle);
+      final p = Paint()
+        ..color = s.color.withValues(alpha: 0.18)
+        ..strokeWidth = 1.25
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
+
+      final r = s.radius * 0.78;
+      switch (s.kind) {
+        case 0: // Segitiga (△)
+          final tri = Path()
+            ..moveTo(0, -r)
+            ..lineTo(r * 0.92, r * 0.78)
+            ..lineTo(-r * 0.92, r * 0.78)
+            ..close();
+          canvas.drawPath(tri, p);
+          break;
+        case 1: // Bulat (○)
+          canvas.drawCircle(Offset.zero, r * 0.88, p);
+          break;
+        case 2: // Kotak (□)
+          canvas.drawRect(
+            Rect.fromCenter(center: Offset.zero, width: r * 1.6, height: r * 1.6),
+            p,
+          );
+          break;
+        default: // Silang (×)
+          final d = r * 0.76;
+          canvas.drawLine(Offset(-d, -d), Offset(d, d), p);
+          canvas.drawLine(Offset(d, -d), Offset(-d, d), p);
+          break;
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PsShapesPainter oldDelegate) =>
+      oldDelegate.tick != tick;
 }
 
 class _FloatingTagPainter extends CustomPainter {
