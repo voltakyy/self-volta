@@ -34,10 +34,18 @@ class TodoNotif {
   static int customChannelGen = 0;
 
   /// Setelan nada KHUSUS notifikasi sholat (terpisah dari To-Do agar bisa
-  /// memakai audio adzan sendiri).
-  static String prayerSound = 'sistem';
+  /// memakai audio adzan sendiri; default Adzan Makkah Rost).
+  static String prayerSound = 'adzan_mekkah_rost';
   static String prayerCustomSoundUri = '';
   static int prayerChannelGen = 0;
+
+  static const prayerBuiltinSounds = [
+    'adzan_mekkah_rost',
+    'adzan_madinah',
+    'adzan_alafasy',
+    'adzan_thaha',
+    'adzan_alaqsa',
+  ];
 
   /// Getar saat notifikasi muncul.
   static bool vibrate = true;
@@ -676,7 +684,10 @@ class TodoNotif {
 
   static String _channelKey(String soundKey, {bool isPrayer = false}) {
     final s = isPrayer
-        ? (notifSoundKeys.contains(soundKey) ? soundKey : prayerSound)
+        ? ((prayerBuiltinSounds.contains(soundKey) ||
+                notifSoundKeys.contains(soundKey))
+            ? soundKey
+            : prayerSound)
         : soundFor(soundKey);
     final gen = isPrayer ? prayerChannelGen : customChannelGen;
     final customTag = (s == 'kustom' || s == 'hp') ? '_g$gen' : '';
@@ -694,12 +705,17 @@ class TodoNotif {
   }) {
     final isPrayer = kind == 'sholat';
     final effective = isPrayer
-        ? (notifSoundKeys.contains(soundKey) ? soundKey : prayerSound)
+        ? ((prayerBuiltinSounds.contains(soundKey) ||
+                notifSoundKeys.contains(soundKey))
+            ? soundKey
+            : prayerSound)
         : soundFor(soundKey);
     final uri = isPrayer ? prayerCustomSoundUri : customSoundUri;
     AndroidNotificationSound? androidSound;
     if ((effective == 'kustom' || effective == 'hp') && uri.isNotEmpty) {
       androidSound = UriAndroidNotificationSound(uri);
+    } else if (prayerBuiltinSounds.contains(effective)) {
+      androidSound = RawResourceAndroidNotificationSound(effective);
     } else {
       final soundRes = switch (effective) {
         'ding' => 'notif_ding',

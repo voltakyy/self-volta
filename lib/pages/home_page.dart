@@ -980,7 +980,13 @@ class _HomePageState extends State<HomePage>
     const inkNavy = Color(0xFF14213D);
     const royalBlue = Color(0xFF1D4ED8);
     const subSlate = Color(0xFF475569);
-    final upcoming = open.take(2).toList();
+    final noteDesc = (next != null && next.note.trim().isNotEmpty)
+        ? next.note
+              .split('\n')
+              .map((l) => l.trim())
+              .where((l) => l.isNotEmpty)
+              .join(' · ')
+        : subtitle;
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -1091,14 +1097,13 @@ class _HomePageState extends State<HomePage>
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  upcoming.length > 1
-                                      ? 'Berikutnya: ${upcoming[1].title}'
-                                      : subtitle,
-                                  maxLines: 1,
+                                  noteDesc,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontFamily: 'Manrope',
                                     fontSize: 11,
+                                    height: 1.25,
                                     color: subSlate,
                                   ),
                                 ),
@@ -3285,26 +3290,38 @@ class _SkyBackdropPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
 
+      final curl = math.pow(vis, 1.4).toDouble();
+
       void drawSpiral(double sx, double sy, double len, bool up) {
         final dir = up ? -1.0 : 1.0;
+        if (curl < 0.08) {
+          // Masuk & keluar: garis lurus bersih
+          canvas.drawLine(
+            Offset(sx, sy),
+            Offset(sx + len + 10 * scale, sy),
+            p,
+          );
+          return;
+        }
+        final c = curl;
         final path = Path()
           ..moveTo(sx, sy)
           ..lineTo(sx + len, sy)
           ..cubicTo(
             sx + len + 11 * scale,
             sy,
-            sx + len + 14 * scale,
-            sy + dir * 13 * scale,
-            sx + len + 4 * scale,
-            sy + dir * 13 * scale,
+            sx + len + (14 * c + (1 - c) * 14) * scale,
+            sy + dir * 13 * scale * c,
+            sx + len + (4 * c + (1 - c) * 14) * scale,
+            sy + dir * 13 * scale * c,
           )
           ..cubicTo(
-            sx + len - 2 * scale,
-            sy + dir * 13 * scale,
-            sx + len - 2 * scale,
-            sy + dir * 6 * scale,
-            sx + len + 4 * scale,
-            sy + dir * 6 * scale,
+            sx + len + (-2 * c + (1 - c) * 14) * scale,
+            sy + dir * 13 * scale * c,
+            sx + len + (-2 * c + (1 - c) * 16) * scale,
+            sy + dir * 6 * scale * c,
+            sx + len + (4 * c + (1 - c) * 16) * scale,
+            sy + dir * 6 * scale * c,
           );
         canvas.drawPath(path, p);
       }
@@ -3430,10 +3447,10 @@ class _AnimatedPsShapesBackdropState extends State<_AnimatedPsShapesBackdrop> {
     super.initState();
     final rng = math.Random();
     final defs = <(int, Color, double)>[
-      (0, const Color(0xFF059669), 11.5), // △ emerald
-      (1, const Color(0xFFEF4444), 11.0), // ○ coral
-      (2, const Color(0xFF2563EB), 11.0), // □ cobalt
-      (3, const Color(0xFF64748B), 10.5), // × slate
+      (0, const Color(0xFF059669), 18.5), // △ emerald
+      (1, const Color(0xFFEF4444), 17.5), // ○ coral
+      (2, const Color(0xFF2563EB), 17.5), // □ cobalt
+      (3, const Color(0xFF64748B), 17.0), // × slate
     ];
     _shapes = List.generate(defs.length, (i) {
       final (kind, color, rad) = defs[i];
@@ -3569,8 +3586,8 @@ class _PsShapesPainter extends CustomPainter {
       canvas.translate(s.x, s.y);
       canvas.rotate(s.angle);
       final p = Paint()
-        ..color = s.color.withValues(alpha: 0.18)
-        ..strokeWidth = 1.25
+        ..color = s.color.withValues(alpha: 0.22)
+        ..strokeWidth = 1.55
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke;

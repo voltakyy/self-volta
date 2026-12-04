@@ -452,6 +452,76 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                   child: Column(
                     children: [
                       _SoundRow(
+                        title: 'Adzan Makkah (Maqam Rost)',
+                        subtitle: 'Default · Masjidil Haram Makkah',
+                        selected: st.prayerNotifSound == 'adzan_mekkah_rost',
+                        onTap: () => _pickPrayerSound('adzan_mekkah_rost'),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        title: 'Adzan Madinah',
+                        subtitle: 'Masjid Nabawi Madinah',
+                        selected: st.prayerNotifSound == 'adzan_madinah',
+                        onTap: () => _pickPrayerSound('adzan_madinah'),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        title: 'Adzan Mishary Rashid Alafasy',
+                        subtitle: 'Kuwait · Lantunan merdu & syahdu',
+                        selected: st.prayerNotifSound == 'adzan_alafasy',
+                        onTap: () => _pickPrayerSound('adzan_alafasy'),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        title: 'Adzan Muhammad Thaha Al-Junayd',
+                        subtitle: 'Suara jernih & lembut',
+                        selected: st.prayerNotifSound == 'adzan_thaha',
+                        onTap: () => _pickPrayerSound('adzan_thaha'),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
+                        title: 'Adzan Masjidil Aqsa',
+                        subtitle: 'Palestina · Khas Baitul Maqdis',
+                        selected: st.prayerNotifSound == 'adzan_alaqsa',
+                        onTap: () => _pickPrayerSound('adzan_alaqsa'),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 46),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: Star.lineSoft,
+                        ),
+                      ),
+                      _SoundRow(
                         title: 'Nada Sistem',
                         subtitle: 'Ikut nada notifikasi bawaan HP',
                         selected: st.prayerNotifSound == 'sistem',

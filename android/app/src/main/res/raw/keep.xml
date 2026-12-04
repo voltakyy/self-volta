@@ -7,4 +7,4 @@
 -->
 <resources
     xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/notif_ding,@raw/notif_chime,@raw/notif_lembut,@raw/notif_kristal,@raw/notif_pagi,@raw/notif_tegas" />
+    tools:keep="@raw/notif_ding,@raw/notif_chime,@raw/notif_lembut,@raw/notif_kristal,@raw/notif_pagi,@raw/notif_tegas,@raw/adzan_mekkah_rost,@raw/adzan_madinah,@raw/adzan_alafasy,@raw/adzan_thaha,@raw/adzan_alaqsa" />

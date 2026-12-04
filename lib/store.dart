@@ -505,18 +505,29 @@ class AppState extends ChangeNotifier {
   int notifChannelGen = 0;
 
   // Setelan nada KHUSUS notifikasi sholat (terpisah dari To-Do agar bisa
-  // memakai nada adzan pilihan sendiri).
-  String prayerNotifSound = 'sistem';
+  // memakai nada adzan pilihan sendiri; default Adzan Makkah Rost).
+  String prayerNotifSound = 'adzan_mekkah_rost';
   String prayerNotifCustomName = '';
   String prayerNotifCustomUri = '';
   int prayerChannelGen = 0;
+
+  static const prayerSounds = [
+    'adzan_mekkah_rost',
+    'adzan_madinah',
+    'adzan_alafasy',
+    'adzan_thaha',
+    'adzan_alaqsa',
+    'sistem',
+    'kustom',
+    'hp',
+  ];
 
   bool get hasCustomAlarm => customAlarmName.trim().isNotEmpty;
   bool get hasCustomSystemNotif => customNotifSystemName.trim().isNotEmpty;
   bool get hasPrayerCustomSound => prayerNotifCustomName.trim().isNotEmpty;
 
   Future<void> setPrayerNotifSound(String sound) async {
-    if (!notifSounds.contains(sound)) return;
+    if (!prayerSounds.contains(sound) && !notifSounds.contains(sound)) return;
     prayerNotifSound = sound;
     TodoNotif.configure(
       sound: notifSound,
@@ -560,7 +571,7 @@ class AppState extends ChangeNotifier {
     prayerNotifCustomUri = '';
     prayerChannelGen++;
     if (prayerNotifSound == 'kustom' || prayerNotifSound == 'hp') {
-      prayerNotifSound = 'sistem';
+      prayerNotifSound = 'adzan_mekkah_rost';
     }
     TodoNotif.configure(
       sound: notifSound,
@@ -1291,7 +1302,7 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = '';
     notifCustomUri = '';
     notifChannelGen = 0;
-    prayerNotifSound = 'sistem';
+    prayerNotifSound = 'adzan_mekkah_rost';
     prayerNotifCustomName = '';
     prayerNotifCustomUri = '';
     prayerChannelGen = 0;
@@ -1468,7 +1479,7 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = '';
     notifCustomUri = '';
     notifChannelGen = 0;
-    prayerNotifSound = 'sistem';
+    prayerNotifSound = 'adzan_mekkah_rost';
     prayerNotifCustomName = '';
     prayerNotifCustomUri = '';
     prayerChannelGen = 0;
@@ -1549,7 +1560,9 @@ class AppState extends ChangeNotifier {
     notifChannelGen = j['notifChannelGen'] as int? ?? 0;
     final ps = j['prayerNotifSound'] as String?;
     prayerNotifSound =
-        (ps != null && notifSounds.contains(ps)) ? ps : 'sistem';
+        (ps != null && (prayerSounds.contains(ps) || notifSounds.contains(ps)))
+            ? ps
+            : 'adzan_mekkah_rost';
     prayerNotifCustomName = (j['prayerNotifCustomName'] as String? ?? '').trim();
     prayerNotifCustomUri = (j['prayerNotifCustomUri'] as String? ?? '').trim();
     prayerChannelGen = j['prayerChannelGen'] as int? ?? 0;
