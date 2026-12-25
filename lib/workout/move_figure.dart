@@ -240,6 +240,10 @@ class MoveFigure extends StatefulWidget {
 
   /// Titik berhenti (0..1) saat tidak dianimasikan.
   final double at;
+
+  /// Jumlah ulangan sebelum berhenti. Null berarti terus bergerak, hanya untuk
+  /// layar yang memang sedang dipakai mencontoh gerakannya.
+  final int? reps;
   const MoveFigure(
     this.art, {
     super.key,
@@ -248,6 +252,7 @@ class MoveFigure extends StatefulWidget {
     this.accent = Star.workoutBright,
     this.prop = Star.overlay,
     this.at = 0,
+    this.reps,
   });
 
   /// Warna untuk bidang gelap (`HillPanel`, layar sesi).
@@ -256,6 +261,7 @@ class MoveFigure extends StatefulWidget {
     super.key,
     this.animate = false,
     this.at = 0,
+    this.reps,
   }) : body = const Color(0xFFF1F7F7),
        accent = Star.workoutBright,
        prop = const Color(0x66FFFFFF);
@@ -270,20 +276,22 @@ class _MoveFigureState extends State<MoveFigure>
 
   MoveArt get _art => kMoveArt[widget.art] ?? kMoveArt['squat']!;
 
+  String? _played;
+
   void _sync() {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (widget.animate && !still) {
-      final d = Duration(milliseconds: _art.ms);
-      _c ??= AnimationController(vsync: this);
-      if (_c!.duration != d || !_c!.isAnimating) {
-        _c!
-          ..duration = d
-          ..repeat();
-      }
-    } else {
+    if (!widget.animate || still) {
       _c?.dispose();
       _c = null;
+      _played = null;
+      return;
     }
+    if (_played == widget.art) return;
+    _played = widget.art;
+    (_c ??= AnimationController(vsync: this))
+      ..duration = Duration(milliseconds: _art.ms)
+      ..reset()
+      ..repeat(count: widget.reps);
   }
 
   @override

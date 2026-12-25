@@ -27,7 +27,7 @@ void main() {
     final routes = <String>[];
     try {
       await tester.runAsync(() => AppState.I.setWaterMlToday(600));
-      tester.view.physicalSize = const Size(360, 900);
+      tester.view.physicalSize = const Size(360, 3000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -37,7 +37,7 @@ void main() {
           theme: buildTheme(),
           home: MediaQuery(
             data: const MediaQueryData(
-              size: Size(360, 900),
+              size: Size(360, 3000),
               textScaler: TextScaler.linear(1.5),
             ),
             child: Scaffold(body: HomePage(onNavigate: routes.add)),
@@ -46,48 +46,46 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('JADWAL'), findsOneWidget);
-      expect(find.text('KEUANGAN'), findsOneWidget);
-      expect(find.text('Jatah hari ini'), findsOneWidget);
-      expect(find.text('STUDY'), findsOneWidget);
-      expect(find.text('0,6'), findsOneWidget);
+      expect(find.text('Jadwal'), findsOneWidget);
+      expect(find.text('Air minum'), findsOneWidget);
+      expect(find.text('0,6 L'), findsOneWidget);
 
       // Update air dari luar Beranda ikut sinkron live.
       await tester.runAsync(() => AppState.I.addWaterMlToday(600));
       await tester.pump(const Duration(milliseconds: 80));
-      expect(find.text('1,2'), findsOneWidget);
+      expect(find.text('1,2 L'), findsOneWidget);
 
-      // Scroll triggers water slosh cleanly without overflow.
-      await tester.drag(find.byType(ListView), const Offset(0, -180));
-      await tester.pump(const Duration(milliseconds: 120));
+      Future<void> tapKey(String key) async {
+        await tester.tap(find.byKey(Key(key)));
+        await tester.pumpAndSettle();
+      }
 
-      // Scroll balik ke atas lalu uji tap seluruh pilar.
-      await tester.drag(find.byType(ListView), const Offset(0, 180));
-      await tester.pump(const Duration(milliseconds: 120));
+      // Air dicatat lewat pop-up, tidak pindah halaman.
+      await tapKey('pilar-air');
+      await tapKey('water-add-250');
+      expect(AppState.I.waterMlToday, 1450);
+      expect(routes, isEmpty);
+      Navigator.of(
+        tester.element(find.byKey(const Key('water-add-250'))),
+      ).pop();
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('JADWAL'));
-      await tester.pump(const Duration(milliseconds: 30));
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pump(const Duration(milliseconds: 30));
-      await tester.tap(find.text('STUDY'));
-      await tester.pump(const Duration(milliseconds: 30));
-      await tester.tap(find.text('KEUANGAN'));
-      await tester.pump(const Duration(milliseconds: 30));
-
-      expect(routes, ['jadwal', 'air', 'study', 'keuangan']);
+      await tester.tap(find.text('Jadwal'));
+      await tester.pumpAndSettle();
+      await tapKey('pilar-latihan');
+      await tapKey('pilar-fokus');
+      await tapKey('pilar-uang');
+      expect(routes, ['jadwal', 'workout', 'study', 'keuangan']);
 
       // Pop-up Keluar & Masuk.
-      await tester.tap(find.text('− Keluar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Catat pengeluaran'), findsOneWidget);
-      Navigator.of(tester.element(find.text('Catat pengeluaran'))).pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('+ Masuk'));
-      await tester.pumpAndSettle();
-      expect(find.text('Catat pemasukan'), findsOneWidget);
-      Navigator.of(tester.element(find.text('Catat pemasukan'))).pop();
-      await tester.pumpAndSettle();
+      for (final key in ['pilar-keluar', 'pilar-masuk']) {
+        await tapKey(key);
+        expect(find.byKey(const Key('money-amount')), findsOneWidget);
+        Navigator.of(
+          tester.element(find.byKey(const Key('money-amount'))),
+        ).pop();
+        await tester.pumpAndSettle();
+      }
 
       expect(errors, isEmpty);
     } finally {

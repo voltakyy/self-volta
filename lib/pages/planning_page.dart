@@ -5,11 +5,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'workout_reminder_sheet.dart';
 
 import '../data.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 import '../widgets.dart';
 
 class PlanningPage extends StatefulWidget {
@@ -423,10 +423,8 @@ class _PlanningPageState extends State<PlanningPage> {
         final isToday = (now.weekday - 1) == _selectedDayIndex;
 
         // Target nutrisi
-        final dailyProteinTarget = (st.weightKg * 1.8).round();
-        final baseCalorieTarget =
-            ((10 * st.weightKg) + (6.25 * st.heightCm) - (5 * 25) + 5) * 1.35;
-        final dailyCalorieTarget = baseCalorieTarget.round();
+        final dailyProteinTarget = st.dailyProtein;
+        final dailyCalorieTarget = st.dailyCalories;
 
         // Status makan hari ini
         final bool breakfastEaten = st.eaten['e$currentDayNumber-1'] ?? false;
@@ -453,88 +451,34 @@ class _PlanningPageState extends State<PlanningPage> {
           backgroundColor: Star.bg,
           body: Column(
             children: [
-              // Top Bar Judul & Panduan Tutorial
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Expanded(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.soup_kitchen_rounded,
-                            color: Star.star,
-                            size: 20,
-                          ),
-                          SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              'Planning Makan Kost',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: Star.ink,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: PageHead(
+                  'Makan',
+                  actions: [
+                    RoundIcon(
+                      icon: Icons.timer_outlined,
+                      tooltip: 'Timer masak',
+                      onTap: () => _pickTimer(activePola),
                     ),
-                    const SizedBox(width: 8),
-                    TutorialPillButton(
+                    RoundIcon(
+                      icon: Icons.help_outline_rounded,
+                      tooltip: 'Cara pakai halaman ini',
                       onTap: () => _showPlanningTutorial(context),
-                      label: 'Panduan',
-                      color: Star.star,
                     ),
                   ],
                 ),
               ),
-              // --------------------------------------------------------------
-              // 3-TAB SEGMENTED BAR: BEBAS SCROLLING FATIGUE (ANTI-OVERWHELMED)
-              // --------------------------------------------------------------
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                padding: const EdgeInsets.all(4),
-                decoration: Neu.raised(r: 16, d: 5),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _segmentedTabBtn(
-                        index: 0,
-                        icon: Icons.restaurant_menu_rounded,
-                        label: 'Menu Hari Ini',
-                        badge: 'Jadwal & Racik',
-                        isActive: _activePlanningTab == 0,
-                        accentColor: Star.star,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: _segmentedTabBtn(
-                        index: 1,
-                        icon: Icons.soup_kitchen_rounded,
-                        label: 'Dapur 48:9',
-                        badge: 'Meja & Panduan',
-                        isActive: _activePlanningTab == 1,
-                        accentColor: Star.star,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: _segmentedTabBtn(
-                        index: 2,
-                        icon: Icons.shopping_basket_rounded,
-                        label: 'Belanja Pasar',
-                        badge: '7 Paket Hemat',
-                        isActive: _activePlanningTab == 2,
-                        accentColor: Star.star,
-                      ),
-                    ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Segments<int>(
+                  value: _activePlanningTab,
+                  items: const [
+                    (0, 'Menu'),
+                    (1, 'Dapur'),
+                    (2, 'Belanja'),
                   ],
+                  onPick: (i) => setState(() => _activePlanningTab = i),
                 ),
               ),
 
@@ -558,19 +502,6 @@ class _PlanningPageState extends State<PlanningPage> {
                   children: [
                     // === TAB 0: MENU HARI INI (FOKUS HARIAN, CEPAT & RINGKAS) ===
                     if (_activePlanningTab == 0) ...[
-                      // Quick Timer Masak Cepat Hari Ini
-                      _buildQuickTimerBar(
-                        activePola,
-                        title: 'Timer Masak Cepat Hari Ini',
-                        accentColor: Star.star,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Pengingat latihan (jadwal diatur user, sama dengan
-                      // menu di halaman Latihan).
-                      _buildWorkoutReminderStrip(),
-                      const SizedBox(height: 12),
-
                       // Strip 7 Hari Mingguan
                       _build7DaysSelector(),
                       const SizedBox(height: 14),
@@ -610,14 +541,6 @@ class _PlanningPageState extends State<PlanningPage> {
 
                     // === TAB 2: DAFTAR BELANJA PASAR & 7 PAKET RESEP HEMAT ===
                     if (_activePlanningTab == 2) ...[
-                      // Quick Timer Belanja & Masak Pasar
-                      _buildQuickTimerBar(
-                        activePola,
-                        title: 'Timer Persiapan Belanja & Masak',
-                        accentColor: Star.star,
-                      ),
-                      const SizedBox(height: 12),
-
                       // Daftar Belanja Pasar Mingguan
                       _buildGroceryChecklistSection(st),
                       const SizedBox(height: 18),
@@ -641,52 +564,46 @@ class _PlanningPageState extends State<PlanningPage> {
   // --------------------------------------------------------------------------
   // QUICK TIMER BAR LAUNCHER (TAMPIL DI TAB 0 & TAB 2 TANPA HARUS KE DAPUR)
   // --------------------------------------------------------------------------
-  Widget _buildQuickTimerBar(
-    Pola activePola, {
-    required String title,
-    required Color accentColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: Neu.well(r: 16),
-      child: Row(
+  /// Pilih lama timer; berjalan di atas semua tab.
+  Future<void> _pickTimer(Pola activePola) async {
+    final m = await showSvSheet<int>(
+      context,
+      (ctx) => SheetFrame(
+        title: 'Timer masak',
+        subtitle: 'Hitung mundurnya tampil di atas halaman ini.',
         children: [
-          Icon(Icons.timer_rounded, color: accentColor, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: accentColor,
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final m in const [3, 5, 8, 10, 15, 20, 30])
+                ActionChip(
+                  label: Text('$m menit'),
+                  onPressed: () => Navigator.pop(ctx, m),
+                  backgroundColor: Star.fill,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                  labelStyle: sv(15, w: FontWeight.w700),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
                   ),
                 ),
-                const Text(
-                  'Pasang timer langsung di halaman ini',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 10,
-                    color: Star.mut,
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-          const SizedBox(width: 6),
-          _quickTimerChip(5, '5m', activePola),
-          const SizedBox(width: 4),
-          _quickTimerChip(10, '10m', activePola),
-          const SizedBox(width: 4),
-          _quickTimerChip(15, '15m', activePola),
         ],
       ),
     );
+    if (m == null || !mounted) return;
+    _startTimer(m, title: _menuName(activePola));
   }
+
+  /// "E | Lele + Tempe + Kelor (otot)" -> "Lele + Tempe + Kelor".
+  static String _menuName(Pola p) => p.t
+      .split('|')
+      .last
+      .replaceAll(RegExp(r'\s*\([^)]*\)\s*$'), '')
+      .trim();
 
   Widget _buildTopCookingTimerBar(Pola activePola) {
     final bool isRunning = _isTimerRunning;
@@ -2659,57 +2576,41 @@ class _PlanningPageState extends State<PlanningPage> {
     required bool boosterDone,
     required Pola activePola,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: Neu.raised(r: 16, d: 5),
+    return Panel(
+      padding: const EdgeInsets.only(top: 14, bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Row(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Column(
+              children: [
+                Row(
                   children: [
-                    Icon(Icons.checklist_rounded, size: 18, color: Star.star),
-                    SizedBox(width: 8),
-                    Flexible(
+                    Expanded(
                       child: Text(
-                        'Target Makan Hari Ini',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Star.ink,
-                        ),
+                        mealsDone == 4
+                            ? 'Makan hari ini lengkap'
+                            : '$mealsDone dari 4 waktu makan',
+                        style: sv(16, w: FontWeight.w800, ls: -.3),
                       ),
+                    ),
+                    Text(
+                      '±$currCal dari $dailyCal kkal',
+                      style: sv(12.5, c: Star.mut, tab: true),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$mealsDone / 4 Selesai',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Star.star,
-                ),
-              ),
-            ],
+                const SizedBox(height: 9),
+                ProgressLine(mealProgress, height: 6),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-
           // 4 Checklist Waktu Makan
           _mealChecklistTile(
-            timeLabel: 'Sarapan (07:00)',
-            menuTitle: 'Telur Rebus 2 Butir + Nasi',
-            macro: '±650 kkal • 22g Protein',
+            timeLabel: '07.00',
+            menuTitle: 'Nasi dan 2 telur rebus',
+            macro: '±650 kkal, 22 g protein',
             isDone: breakfastDone,
             onTap: () {
               iosTapBuzz();
@@ -2721,11 +2622,10 @@ class _PlanningPageState extends State<PlanningPage> {
               }
             },
           ),
-          const SizedBox(height: 6),
           _mealChecklistTile(
-            timeLabel: 'Makan Siang (12:30)',
-            menuTitle: activePola.t.split('|').last.trim(),
-            macro: '±750 kkal • 28g Protein',
+            timeLabel: '12.30',
+            menuTitle: _menuName(activePola),
+            macro: '±750 kkal, 28 g protein',
             isDone: lunchDone,
             onTap: () {
               iosTapBuzz();
@@ -2737,11 +2637,10 @@ class _PlanningPageState extends State<PlanningPage> {
               }
             },
           ),
-          const SizedBox(height: 6),
           _mealChecklistTile(
-            timeLabel: 'Booster Sore (16:30)',
-            menuTitle: 'Telur 1 + Pisang / Susu (Pasca-Latihan)',
-            macro: '±220 kkal • 12g Protein',
+            timeLabel: '16.30',
+            menuTitle: 'Booster: telur, pisang, atau susu',
+            macro: '±220 kkal, 12 g protein',
             isDone: boosterDone,
             onTap: () {
               iosTapBuzz();
@@ -2753,11 +2652,10 @@ class _PlanningPageState extends State<PlanningPage> {
               }
             },
           ),
-          const SizedBox(height: 6),
           _mealChecklistTile(
-            timeLabel: 'Makan Malam (19:00)',
-            menuTitle: 'Porsi Malam • Lauk Sehat + Sup Hangat',
-            macro: '±680 kkal • 24g Protein',
+            timeLabel: '19.00',
+            menuTitle: 'Lauk sisa siang dan sup hangat',
+            macro: '±680 kkal, 24 g protein',
             isDone: dinnerDone,
             onTap: () {
               iosTapBuzz();
@@ -2773,7 +2671,6 @@ class _PlanningPageState extends State<PlanningPage> {
           if (st.customMeals.any(
             (m) => m.dayIndex == _selectedDayIndex || m.dayIndex == -1,
           )) ...[
-            const SizedBox(height: 8),
             ...st.customMeals
                 .where(
                   (m) => m.dayIndex == _selectedDayIndex || m.dayIndex == -1,
@@ -2784,27 +2681,14 @@ class _PlanningPageState extends State<PlanningPage> {
                   return _customMealTile(cm, isCooked, st);
                 }),
           ],
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.tonalIcon(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: TextButton.icon(
               onPressed: () => _showCreateCustomMealModal(context, st),
-              icon: const Icon(Icons.soup_kitchen_rounded, size: 16),
-              label: const Text(
-                '+ Buat Menu Sendiri (Racik Resep)',
-                style: TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: Star.star.withValues(alpha: 0.12),
-                foregroundColor: Star.star,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 9),
+              icon: const Icon(Icons.add_rounded, size: 19),
+              label: Text(
+                'Racik menu sendiri',
+                style: sv(13.5, w: FontWeight.w700, c: Star.star),
               ),
             ),
           ),
@@ -2822,53 +2706,43 @@ class _PlanningPageState extends State<PlanningPage> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDone ? Star.star.withValues(alpha: 0.08) : Star.bg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isDone ? Star.star.withValues(alpha: 0.3) : Star.sunken,
-          ),
+        margin: const EdgeInsets.only(left: 16),
+        padding: const EdgeInsets.fromLTRB(0, 10, 16, 10),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Star.lineSoft)),
         ),
         child: Row(
           children: [
-            Icon(
-              isDone
-                  ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked_rounded,
-              color: isDone ? Star.star : Star.mut,
-              size: 20,
+            SizedBox(
+              width: 48 * MediaQuery.textScalerOf(context).scale(1),
+              child: Text(
+                timeLabel,
+                style: sv(13.5, w: FontWeight.w700, c: Star.mut, tab: true),
+              ),
             ),
-            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$timeLabel • $menuTitle',
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: isDone
-                          ? Star.ink.withValues(alpha: 0.7)
-                          : Star.ink,
-                      decoration: isDone ? TextDecoration.lineThrough : null,
+                    menuTitle,
+                    style: sv(
+                      14.5,
+                      w: FontWeight.w700,
+                      c: isDone ? Star.faint : Star.ink,
+                      h: 1.3,
                     ),
                   ),
-                  Text(
-                    macro,
-                    style: const TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 10,
-                      color: Star.star,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text(macro, style: sv(12.5, c: Star.mut, h: 1.35)),
                 ],
               ),
+            ),
+            const SizedBox(width: 10),
+            Icon(
+              isDone ? Icons.check_circle_rounded : Icons.circle_outlined,
+              color: isDone ? Star.star : Star.overlay,
+              size: 26,
             ),
           ],
         ),
@@ -2879,203 +2753,76 @@ class _PlanningPageState extends State<PlanningPage> {
   // --------------------------------------------------------------------------
   // 3. STRIP 7 HARI MINGGUAN (GANTI HARI & MENU)
   // --------------------------------------------------------------------------
-  // Strip pengingat latihan: jadwal (hari & jam) diatur sendiri oleh user.
-  // Diletakkan di Planning juga supaya bisa diubah saat menyusun menu.
-  Widget _buildWorkoutReminderStrip() {
-    final st = AppState.I;
-    final on = st.workoutReminderOn;
-    final sub = on
-        ? '${st.workoutReminderDaysLabel} · ${st.workoutReminderTimeLabel}'
-        : 'Nonaktif — ketuk untuk mengatur';
-    return InkWell(
-      onTap: () async {
-        await showWorkoutReminderSheet(context);
-        if (mounted) setState(() {});
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-        decoration: Neu.raised(r: 12, d: 3),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: Star.star.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                on
-                    ? Icons.notifications_active_rounded
-                    : Icons.notifications_off_rounded,
-                size: 16,
-                color: Star.star,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Pengingat latihan',
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Star.ink,
-                    ),
-                  ),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 11,
-                      color: Star.mut,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: Star.faint,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _build7DaysSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final today = DateTime.now().weekday - 1;
+    return Row(
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            children: [
-              Icon(Icons.calendar_month_rounded, size: 16, color: Star.star),
-              SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Jadwal Makan & Target Nutrisi Kost',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: Star.ink,
-                      ),
-                    ),
-                    Text(
-                      'Pilih hari untuk target kalori & panduan masak harian',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 10.5,
-                        color: Star.mut,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 68 + (MediaQuery.textScalerOf(context).scale(1) - 1) * 24,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: _weekDays.length,
-            itemBuilder: (context, idx) {
-              final item = _weekDays[idx];
-              final isSelected = idx == _selectedDayIndex;
-
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: InkWell(
-                  onTap: () {
-                    iosTapBuzz();
-                    setState(() {
-                      _selectedDayIndex = idx;
-                      _customActivePola = null;
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 76,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected ? Star.star : Star.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isSelected ? Star.star : Star.sunken,
-                        width: isSelected ? 1.8 : 1.0,
-                      ),
-                      boxShadow: [
-                        if (isSelected)
-                          BoxShadow(
-                            color: Star.star.withValues(alpha: 0.25),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          item.dayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Manrope',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? Star.onAccent : Star.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Star.onAccent.withValues(alpha: 0.14)
-                                : Star.sunken,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'Pkt ${item.defaultPola}',
-                            style: TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected ? Star.onAccent : Star.mut,
+        for (var i = 0; i < _weekDays.length; i++)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == _selectedDayIndex,
+              label:
+                  '${_weekDays[i].dayName}, paket ${_weekDays[i].defaultPola}',
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Material(
+                    color: i == _selectedDayIndex
+                        ? Star.ink
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        iosTapBuzz();
+                        setState(() {
+                          _selectedDayIndex = i;
+                          _customActivePola = null;
+                        });
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              child: Text(
+                                _weekDays[i].dayName.substring(0, 3),
+                                style: sv(
+                                  12,
+                                  w: i == today
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  c: i == _selectedDayIndex
+                                      ? const Color(0xD9FFFFFF)
+                                      : i == today
+                                      ? Star.star
+                                      : Star.mut,
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              child: Text(
+                                _weekDays[i].defaultPola,
+                                style: sv(
+                                  17,
+                                  w: FontWeight.w800,
+                                  c: i == _selectedDayIndex
+                                      ? Colors.white
+                                      : Star.ink,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -3083,246 +2830,76 @@ class _PlanningPageState extends State<PlanningPage> {
   // --------------------------------------------------------------------------
   // 4. DETAIL RESEP HARI INI
   // --------------------------------------------------------------------------
-  Widget _quickTimerChip(int minutes, String label, Pola activePola) {
-    return InkWell(
-      onTap: () {
-        iosTapBuzz();
-        _startTimer(minutes, title: 'Memasak: ${activePola.t}');
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Timer $minutes menit aktif! Tampil di bagian atas semua tab.',
-            ),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Star.star,
-            duration: const Duration(milliseconds: 1400),
-          ),
-        );
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: Star.star,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Manrope',
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
-            color: Star.onAccent,
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildRecipeDetailCard(
     Pola activePola,
     ({String dayName, String defaultPola, String highlight}) dayInfo,
     bool isToday,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: Neu.raised(r: 16, d: 5),
+    return Panel(
+      padding: EdgeInsets.zero,
+      radius: 24,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
+          Container(
+            height: 176,
+            color: Star.workoutSoft,
+            padding: const EdgeInsets.all(14),
+            child: Image.asset(
+              'assets/images/paket_${activePola.k.toLowerCase()}.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.restaurant_rounded,
+                color: Star.workout,
+                size: 40,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _menuName(activePola),
+                  style: sv(20, w: FontWeight.w800, ls: -.5, h: 1.2),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${isToday ? 'Hari ini' : dayInfo.dayName}, sekitar ${rp(activePola.b)} sehari',
+                  style: sv(13.5, c: Star.mut),
+                ),
+                const SizedBox(height: 12),
+                RecipeSteps(activePola.cara),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Star.star.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.soup_kitchen_rounded,
-                        color: Star.star,
-                        size: 18,
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => _pickTimer(activePola),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Star.ink,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const FittedBox(child: Text('Mulai timer')),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Resep ${dayInfo.dayName} (${activePola.k})',
-                            style: const TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: Star.ink,
-                            ),
-                          ),
-                          Text(
-                            'Estimasi Biaya: Rp ${activePola.b ~/ 1000}rb/hari',
-                            style: const TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 10,
-                              color: Star.mut,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            _showCookingGuideModal(context, activePola),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const FittedBox(child: Text('Resep lengkap')),
                       ),
                     ),
                   ],
                 ),
-              ),
-              if (isToday)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Star.star.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'Hari Ini',
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Star.star,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Ilustrasi foto menu paket aktif (box proporsional, BoxFit.contain agar utuh tanpa terpotong)
-          Container(
-            height: 196,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFF1F5F9), Color(0xFFFEF7EC)],
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Star.lineSoft),
-            ),
-            padding: const EdgeInsets.all(14),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    'assets/images/paket_${activePola.k.toLowerCase()}.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (ctx, err, stack) => const Center(
-                      child: Icon(
-                        Icons.restaurant_rounded,
-                        color: Star.mut,
-                        size: 36,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Star.surface.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Star.lineSoft),
-                    ),
-                    child: Text(
-                      'Paket ${activePola.k}',
-                      style: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Star.star,
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            activePola.t,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Star.ink,
-            ),
-          ),
-          const SizedBox(height: 6),
-          RecipeSteps(activePola.cara),
-          const SizedBox(height: 12),
-          // Quick Presets Timer Masak Langsung di Tab Menu Hari Ini
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: Neu.well(r: 12),
-            child: Row(
-              children: [
-                const Icon(Icons.timer_outlined, size: 15, color: Star.star),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text(
-                    'Mulai Timer Masak:',
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: Star.star,
-                    ),
-                  ),
-                ),
-                _quickTimerChip(5, '5m', activePola),
-                const SizedBox(width: 4),
-                _quickTimerChip(10, '10m', activePola),
-                const SizedBox(width: 4),
-                _quickTimerChip(15, '15m', activePola),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _showCookingGuideModal(context, activePola),
-                  icon: const Icon(Icons.menu_book_rounded, size: 15),
-                  label: const Text(
-                    'Panduan Detail & Langkah',
-                    style: TextStyle(
-                      fontFamily: 'Manrope',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Star.star,
-                    side: const BorderSide(color: Star.star),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -3971,69 +3548,6 @@ class _PlanningPageState extends State<PlanningPage> {
     );
   }
 
-  Widget _segmentedTabBtn({
-    required int index,
-    required IconData icon,
-    required String label,
-    required String badge,
-    required bool isActive,
-    required Color accentColor,
-  }) {
-    return InkWell(
-      onTap: () {
-        iosTapBuzz();
-        setState(() => _activePlanningTab = index);
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        decoration: BoxDecoration(
-          color: isActive ? accentColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            if (isActive)
-              BoxShadow(
-                color: accentColor.withValues(alpha: 0.3),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: isActive ? Star.onAccent : Star.mut),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Manrope',
-                fontSize: 10.5,
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                color: isActive ? Star.onAccent : Star.ink,
-              ),
-            ),
-            Text(
-              badge,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Manrope',
-                fontSize: 8.5,
-                fontWeight: FontWeight.w600,
-                color: isActive
-                    ? Star.onAccent.withValues(alpha: 0.85)
-                    : Star.mut,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   // --------------------------------------------------------------------------
   // MODAL BOTTOM SHEET: BUAT MENU SENDIRI (RACIK RESEP EFEKTIF)

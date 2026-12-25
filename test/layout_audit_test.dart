@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:self_volta/data.dart';
 import 'package:self_volta/store.dart';
 import 'package:self_volta/theme.dart';
 import 'package:self_volta/services/prayer_service.dart';
-import 'package:self_volta/pages/air_page.dart';
 import 'package:self_volta/pages/booster_page.dart';
 import 'package:self_volta/pages/buat_page.dart';
 import 'package:self_volta/pages/choice_plan_page.dart';
@@ -17,9 +17,9 @@ import 'package:self_volta/pages/keuangan_page.dart';
 import 'package:self_volta/pages/minggu_page.dart';
 import 'package:self_volta/pages/panduan_page.dart';
 import 'package:self_volta/pages/planning_page.dart';
+import 'package:self_volta/pages/profile/kesehatan_page.dart';
 import 'package:self_volta/pages/profile_page.dart';
 import 'package:self_volta/pages/tips_page.dart';
-import 'package:self_volta/pages/task_editor.dart';
 import 'package:self_volta/pages/workout_page.dart';
 import 'package:self_volta/pages/study_page.dart';
 
@@ -45,11 +45,9 @@ void main() {
     'Latihan': () => const WorkoutPage(),
     'Planning': () => const PlanningPage(),
     'Keuangan': () => const KeuanganPage(),
-    'Air': () => const AirPage(),
     'Booster': () => const BoosterPage(),
     'Tips': () => const TipsPage(),
     'Panduan': () => const PanduanPage(),
-    'To-Do': () => TodoPage(onNavigate: (_) {}),
     'Jadwal': () => JadwalPage(onNavigate: (_) {}),
     'Study': () => const StudyPage(),
     'Choice Plan': () => const ChoicePlanPage(),
@@ -203,10 +201,10 @@ void main() {
             ),
           );
           await tester.pump(const Duration(milliseconds: 300));
-          await tester.tap(find.text('Atur'));
+          await tester.tap(find.byKey(const Key('uang-atur')));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
-          expect(find.text('Atur anggaran'), findsOneWidget);
+          expect(find.byKey(const Key('budget-simpan')), findsOneWidget);
         } finally {
           FlutterError.onError = old;
         }
@@ -241,20 +239,18 @@ void main() {
                   size: size,
                   textScaler: TextScaler.linear(scale),
                 ),
-                child: Scaffold(body: ProfilePage(onNavigate: (_) {})),
+                child: const KesehatanPage(),
               ),
             ),
           );
           await tester.pump(const Duration(milliseconds: 300));
-          await tester.ensureVisible(find.text('Ubah'));
+          final edit = find.byKey(const Key('kesehatan-ubah'));
+          await tester.ensureVisible(edit);
           await tester.pump(const Duration(milliseconds: 100));
-          await tester.tap(find.text('Ubah'));
+          await tester.tap(edit);
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
-          expect(
-            find.text('Parameter Fisik & Target Asupan Gizi'),
-            findsOneWidget,
-          );
+          expect(find.byKey(const Key('tubuh-berat')), findsOneWidget);
         } finally {
           FlutterError.onError = old;
         }
@@ -263,7 +259,7 @@ void main() {
     }
   }
 
-  // Sheet notifikasi & editor To-Do: layar pendek + font besar.
+  // Sheet notifikasi & editor tugas: layar pendek + font besar.
   for (final sheet in const ['notif', 'editor']) {
     for (final size in const [Size(320, 568), Size(360, 800)]) {
       for (final scale in const [1.0, 1.3]) {
@@ -289,14 +285,14 @@ void main() {
                     size: size,
                     textScaler: TextScaler.linear(scale),
                   ),
-                  child: Scaffold(body: TodoPage(onNavigate: (_) {})),
+                  child: Scaffold(body: JadwalPage(onNavigate: (_) {})),
                 ),
               ),
             );
             await tester.pump(const Duration(milliseconds: 300));
             await tester.tap(
               find.byKey(
-                Key(sheet == 'notif' ? 'todo-notif-btn' : 'todo-add-header'),
+                Key(sheet == 'notif' ? 'jadwal-notif' : 'jadwal-add'),
               ),
             );
             await tester.pump();
@@ -400,22 +396,17 @@ void main() {
     }
 
     expect(problems, isEmpty, reason: problems.join('\n'));
-    expect(find.text('Tambah tugas'), findsOneWidget);
-    expect(find.text('Lihat semua'), findsNWidgets(2));
-    // Maksimal empat tugas tampil; sisanya lewat "Lihat semua".
-    expect(find.text('Tugas kelima'), findsOneWidget);
-    expect(find.text('Tugas keenam'), findsOneWidget);
-    expect(
-      find.text('Review materi kuliah yang judulnya panjang sekali'),
-      findsNothing,
-    );
+    expect(find.text('Rutinitas bulan ini'), findsOneWidget);
+    // Yang tampil hanya tugas terdekat; sisanya cukup dibuka di Jadwal.
+    expect(find.text('2 dari 6 selesai').evaluate().isEmpty, isTrue);
+    expect(find.text('1 dari 6 selesai'), findsOneWidget);
     expect(find.text('Bayar kos bulan ini'), findsNothing);
   });
 
   testWidgets('Beranda: centang kebiasaan tidak menggeser baris', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 900);
+    tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -427,16 +418,16 @@ void main() {
         ..addAll(oldEaten);
     });
 
-    await pumpHome(tester, size: const Size(360, 900), scale: 1.0);
-    await tester.ensureVisible(find.text('Booster BB'));
+    await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
+    await tester.ensureVisible(find.text('Booster berat badan'));
     await tester.pump(const Duration(milliseconds: 100));
 
-    final air = find.text('Air 2,5–3 L');
+    final air = find.text('Makan teratur');
     final slot = find.text('Tambah tugas');
     final beforeAir = tester.getRect(air);
     final beforeSlot = tester.getRect(slot);
 
-    await tester.tap(find.text('Booster BB'));
+    await tester.tap(find.text('Booster berat badan'));
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(tester.getRect(air), beforeAir);
@@ -452,34 +443,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('Beranda: kartu menu memakai judul & cuplikan bersih', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 900);
+  testWidgets('Beranda: resep mengikuti paket hari ini', (tester) async {
+    tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await pumpHome(tester, size: const Size(360, 900), scale: 1.0);
-    await tester.scrollUntilVisible(
-      find.text('Sayur'),
-      220,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Sayur'));
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('PAKET F · MENU HARIAN'), findsOneWidget);
-    expect(find.text('Nila + Tahu + Oyong'), findsOneWidget);
-    expect(find.textContaining('Nasi setengah matang'), findsOneWidget);
-    expect(find.text('Rp19.000 /hari'), findsOneWidget);
+    await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
+    // Senin paket A sampai Minggu paket G, sama dengan halaman Makan.
+    expect(paketOf(DateTime(2026, 12, 21)), 'A');
+    expect(paketOf(DateTime(2026, 12, 27)), 'G');
+    expect(find.byKey(const Key('home-resep')), findsOneWidget);
   });
 
-  testWidgets('Beranda: Lihat semua membuka Jadwal lalu Planning', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 900);
+  testWidgets('Beranda: Jadwal dan resep membuka halamannya', (tester) async {
+    tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -487,32 +465,26 @@ void main() {
     String? nav;
     await pumpHome(
       tester,
-      size: const Size(360, 900),
+      size: const Size(360, 3000),
       scale: 1.0,
       onNavigate: (page) => nav = page,
     );
-
-    await tester.tap(find.text('Lihat semua').first);
+    await tester.tap(find.text('Jadwal').first);
     await tester.pump(const Duration(milliseconds: 60));
     expect(nav, 'jadwal');
-
-    await tester.ensureVisible(find.text('Lihat semua').last);
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Lihat semua').last);
+    await tester.tap(find.text('Semua resep'));
     await tester.pump(const Duration(milliseconds: 60));
     expect(nav, 'planning');
     await tester.pump(const Duration(milliseconds: 500));
   });
 
-  testWidgets('Beranda: slot Tambah tugas membuka editor', (tester) async {
-    tester.view.physicalSize = const Size(360, 900);
+  testWidgets('Beranda: Tambah tugas membuka editor', (tester) async {
+    tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await pumpHome(tester, size: const Size(360, 900), scale: 1.0);
-    await tester.ensureVisible(find.text('Tambah tugas'));
-    await tester.pump(const Duration(milliseconds: 100));
+    await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
     await tester.tap(find.text('Tambah tugas'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

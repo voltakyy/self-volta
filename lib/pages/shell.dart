@@ -574,7 +574,7 @@ class _HomeShellState extends State<HomeShell> {
       ]),
       ('Makan', [
         ('planning', 'Jadwal makan & resep', Icons.soup_kitchen_rounded),
-        ('buat', 'Racik menu sendiri', Icons.add_circle_outline_rounded),
+        ('buat', 'Kombinasi paket', Icons.add_circle_outline_rounded),
         ('booster', 'Booster berat badan', Icons.bolt_rounded),
         ('tips', 'Tips masak cepat', Icons.timer_outlined),
       ]),

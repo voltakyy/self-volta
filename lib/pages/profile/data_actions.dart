@@ -103,7 +103,7 @@ Future<void> importBackup(BuildContext context) async {
             _restoreModeNote(
               Icons.merge_type_rounded,
               'Gabung',
-              'Transaksi, to-do, catatan makan, dan tabungan ditambahkan '
+              'Transaksi, tugas, catatan makan, dan tabungan ditambahkan '
                   'tanpa duplikat. XP, streak, budget, pemasukan, dan profil '
                   'tetap memakai data yang sekarang — tidak dijumlah.',
             ),

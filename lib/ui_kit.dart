@@ -448,8 +448,10 @@ class NavRow extends StatelessWidget {
           ),
           if (value != null) ...[
             const SizedBox(width: 8),
-            Flexible(
-              flex: 0,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .4,
+              ),
               child: Text(
                 value!,
                 textAlign: TextAlign.right,

@@ -251,6 +251,7 @@ class _HeroShell extends StatelessWidget {
             child: MoveFigure(
               art,
               animate: true,
+              reps: 6,
               body: const Color(0xFFF1F7F7),
               prop: const Color(0x66FFFFFF),
             ),

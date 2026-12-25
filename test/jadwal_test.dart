@@ -86,8 +86,8 @@ void main() {
     expect(find.text('Rapikan meja'), findsOneWidget);
     expect(find.text('04.00'), findsOneWidget);
     expect(find.text('06.00'), findsOneWidget);
-    expect(find.text('3 tersisa'), findsOneWidget);
-    expect(find.text('Tanpa jam'), findsOneWidget);
+    expect(find.text('3 tugas lagi'), findsOneWidget);
+    expect(find.text('Kapan saja'), findsOneWidget);
 
     final y1 = tester.getTopLeft(find.byKey(const Key('jadwal-task-1'))).dy;
     final y2 = tester.getTopLeft(find.byKey(const Key('jadwal-task-2'))).dy;
@@ -98,7 +98,7 @@ void main() {
 
     final bangun = st.todos.firstWhere((t) => t.id == 1);
     expect(bangun.done, true);
-    expect(find.text('Selesai · 1'), findsOneWidget);
+    expect(find.text('1 selesai'), findsOneWidget);
     expect(find.text('Bangun pagi'), findsNothing);
   });
 

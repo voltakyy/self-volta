@@ -132,7 +132,7 @@ class _CapaianPageState extends State<CapaianPage> {
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
-                  height: 116 + 18 * MediaQuery.textScalerOf(context).scale(1),
+                  height: 98 + 38 * MediaQuery.textScalerOf(context).scale(1),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [

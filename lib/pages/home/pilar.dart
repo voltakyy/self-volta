@@ -487,6 +487,7 @@ class WorkoutPilar extends StatelessWidget {
               child: MoveFigure(
                 plan?.art ?? kStretchPlans.first.art,
                 animate: !done,
+                reps: 4,
                 body: const Color(0xFFF1F7F7),
                 prop: Colors.transparent,
               ),

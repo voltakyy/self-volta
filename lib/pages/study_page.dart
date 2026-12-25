@@ -13,6 +13,7 @@ import '../store.dart';
 import '../widgets.dart';
 import 'task_editor.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 
 class StudyPage extends StatefulWidget {
   const StudyPage({super.key});
@@ -393,59 +394,17 @@ class _StudyHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Star.bg,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
-        boxShadow: Neu.shadows(d: 6),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Star.ink.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.school_rounded,
-                  size: 16,
-                  color: Star.ink,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Study & fokus',
-                  maxLines: 2,
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Star.ink,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  '$sessionsToday sesi hari ini',
-                  maxLines: 2,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 11,
-                    color: Star.mut,
-                  ),
-                ),
-              ),
-            ],
+          PageHead(
+            'Fokus belajar',
+            subtitle: sessionsToday == 0
+                ? 'Belum ada sesi hari ini.'
+                : '$sessionsToday sesi selesai hari ini.',
           ),
-          const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [

@@ -139,92 +139,10 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
       'pagi',
       'tegas',
     ];
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Star.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-        ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Star.sunken,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Star.star.withValues(alpha: .10),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.notifications_active_rounded,
-                        size: 18,
-                        color: Star.star,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Notifikasi & Alarm',
-                            style: TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: Star.ink,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Izin perangkat, nada kustom, getar, dan pengingat.',
-                            style: TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 12,
-                              color: Star.mut,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => Navigator.pop(context),
-                      borderRadius: BorderRadius.circular(20),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: Star.faint,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
+    return SheetFrame(
+      title: 'Nada dan pengingat',
+      subtitle: 'Untuk tugas, alarm, dan latihan.',
+      children: [
                 // ---- status & pintasan izin perangkat ----
                 const DevicePermissionsShortcutCard(),
                 const SizedBox(height: 18),
@@ -517,7 +435,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Pengingat To-Do otomatis aktif saat tugas diberi jam. '
+                  'Pengingat tugas otomatis aktif saat tugas diberi jam. '
                   'Setiap tugas bisa memakai nada khusus atau alarm penuh.',
                   style: TextStyle(
                     fontFamily: 'Manrope',
@@ -526,11 +444,7 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                     color: Star.faint,
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 

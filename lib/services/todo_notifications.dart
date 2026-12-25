@@ -285,7 +285,7 @@ class TodoNotif {
 
     if (!ready) return;
     final body = note.isEmpty
-        ? 'Tugas to-do SELF VOLTA menunggu selesai.'
+        ? 'Tugas SELF VOLTA menunggu selesai.'
         : note;
     try {
       await _schedule(
@@ -328,7 +328,7 @@ class TodoNotif {
         'Beginilah bunyi pengingat SELF VOLTA di perangkatmu.',
         _details(
           kind: 'todo',
-          channelName: 'Pengingat To-Do',
+          channelName: 'Pengingat tugas',
           channelDesc: 'Pengingat tugas harian SELF VOLTA',
           soundKey: sound,
         ),
@@ -555,7 +555,7 @@ class TodoNotif {
         when,
         _details(
           kind: 'alarm',
-          channelName: 'Alarm To-Do',
+          channelName: 'Alarm tugas',
           channelDesc: 'Alarm layar penuh SELF VOLTA',
           body: body,
           alarm: true,
@@ -661,7 +661,7 @@ class TodoNotif {
       when,
       _details(
         kind: 'todo',
-        channelName: alarm ? 'Alarm To-Do' : 'Pengingat To-Do',
+        channelName: alarm ? 'Alarm tugas' : 'Pengingat tugas',
         channelDesc: alarm
             ? 'Alarm layar penuh SELF VOLTA'
             : 'Pengingat tugas harian SELF VOLTA',

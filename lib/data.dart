@@ -431,3 +431,7 @@ String rp(int n) {
 
   return 'Rp$s';
 }
+
+/// Paket menu untuk satu tanggal: Senin = A sampai Minggu = G. Satu aturan
+/// untuk Beranda, halaman Makan, dan rincian tanggal di halaman Uang.
+String paketOf(DateTime d) => 'ABCDEFG'[d.weekday - 1];

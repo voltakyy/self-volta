@@ -141,8 +141,7 @@ class _DaySheetState extends State<_DaySheet> {
   );
 
   Widget _meals(AppState st, int day) {
-    final free = day == 31;
-    final k = free ? null : URUTAN[(day - 1) ~/ 2];
+    final k = paketOf(DateTime(st.calYear, st.calMonth, day));
     final notes = st.notesByDay(day);
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -153,16 +152,13 @@ class _DaySheetState extends State<_DaySheet> {
         collapsedIconColor: Star.mut,
         title: Text('Makan hari itu', style: sv(15, w: FontWeight.w800)),
         subtitle: Text(
-          free
-              ? 'Tanggal 31 bebas, di luar paket'
-              : POLA[k]!.t
-                    .replaceAll(' (otot)', '')
-                    .replaceFirst(RegExp(r'^.*\|\s*'), ''),
+          POLA[k]!.t
+              .replaceAll(' (otot)', '')
+              .replaceFirst(RegExp(r'^.*\|\s*'), ''),
           style: sv(12.5, c: Star.mut, h: 1.4),
         ),
         children: [
-          if (!free)
-            Row(
+          Row(
               children: [
                 for (final (i, label) in const [
                   (1, 'Pagi'),

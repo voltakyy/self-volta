@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:self_volta/store.dart';
 import 'package:self_volta/theme.dart';
 import 'package:self_volta/services/prayer_service.dart';
-import 'package:self_volta/pages/air_page.dart';
 import 'package:self_volta/pages/aktivitas_page.dart';
 import 'package:self_volta/services/activity_math.dart';
 import 'package:self_volta/pages/booster_page.dart';
@@ -21,9 +20,10 @@ import 'package:self_volta/pages/panduan_page.dart';
 import 'package:self_volta/pages/planning_page.dart';
 import 'package:self_volta/pages/profile_page.dart';
 import 'package:self_volta/pages/tips_page.dart';
-import 'package:self_volta/pages/task_editor.dart';
 import 'package:self_volta/pages/workout_page.dart';
 import 'package:self_volta/pages/study_page.dart';
+import 'package:self_volta/pages/profile/capaian_page.dart';
+import 'package:self_volta/pages/profile/kesehatan_page.dart';
 import 'package:self_volta/pages/shell.dart';
 
 /// Stress-test layout: semua halaman pada lebar sempit, font scale besar,
@@ -48,17 +48,17 @@ void main() {
     'Latihan': () => const WorkoutPage(),
     'Planning': () => const PlanningPage(),
     'Keuangan': () => const KeuanganPage(),
-    'Air': () => const AirPage(),
     'Booster': () => const BoosterPage(),
     'Tips': () => const TipsPage(),
     'Panduan': () => const PanduanPage(),
-    'To-Do': () => TodoPage(onNavigate: (_) {}),
     'Jadwal': () => JadwalPage(onNavigate: (_) {}),
     'Study': () => const StudyPage(),
     'Choice Plan': () => const ChoicePlanPage(),
     'Ingin': () => const InginPage(),
     'Buat Kombinasi': () => const BuatPage(),
     'Minggu 1-2': () => const MingguPage(m1: true, onGo: _noop),
+    'Kesehatan': () => const KesehatanPage(),
+    'Capaian': () => const CapaianPage(),
     'Rekam Aktivitas': () => const RekamAktivitasPage(),
     'Riwayat Aktivitas': () => const RiwayatAktivitasPage(),
     'Detail Aktivitas': () =>
@@ -128,7 +128,6 @@ void main() {
     'Beranda',
     'Profil',
     'Keuangan',
-    'To-Do',
     'Jadwal',
     'Planning',
     'Rekam Aktivitas',
@@ -158,8 +157,8 @@ void main() {
   }
 
   // Grid spesifik: kalender Beranda, badge Profil, kalender Keuangan, dan
-  // grid aktivitas To-Do pada font scale ekstrem.
-  for (final name in const ['Beranda', 'Profil', 'Keuangan', 'To-Do']) {
+  // daftar Jadwal pada font scale ekstrem.
+  for (final name in const ['Beranda', 'Profil', 'Keuangan', 'Jadwal']) {
     testWidgets('grid $name 320px scale 2.0 tidak overflow', (tester) async {
       final problems = <String>[];
       final old = FlutterError.onError;
@@ -214,7 +213,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
           await tester.pump(const Duration(milliseconds: 300));
 
-          // Buka drawer yang berisi 11 tujuan.
+          // Buka drawer yang berisi semua tujuan.
           await tester.tap(find.byTooltip('Menu Utama'));
           await tester.pump(const Duration(milliseconds: 400));
         } finally {

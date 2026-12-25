@@ -112,7 +112,7 @@ class MealSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final key = URUTAN[(now.day - 1) % URUTAN.length];
+    final key = paketOf(now);
     final pola = POLA[key];
     final macro = MACRO_PAKET[key];
     return Column(
