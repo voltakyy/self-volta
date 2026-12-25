@@ -23,7 +23,6 @@ import 'home/pilar.dart';
 import 'prayer_notif_sheet.dart';
 
 const Color _canvas = Star.bg;
-const Color _card = Star.surface;
 const Color _border = Paper.hair;
 const Color _navy = Star.ink;
 const Color _navyFill = Star.star;
@@ -119,39 +118,43 @@ class _HomePageState extends State<HomePage>
               constraints: const BoxConstraints(maxWidth: 440),
               child: ListView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+                padding: const EdgeInsets.fromLTRB(0, 10, 0, 36),
                 children: [
-                  _header(now, st),
+                  _inset(_header(now, st)),
                   const SizedBox(height: 14),
-                  ListenableBuilder(
-                    listenable: PrayerService.instance,
-                    builder: (_, _) => _heroBento(now),
+                  _inset(
+                    ListenableBuilder(
+                      listenable: PrayerService.instance,
+                      builder: (_, _) => _heroBento(now),
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  const SectionTitle('Pilar harian'),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 18),
                   PilarHarian(
                     now: now,
                     tasks: todayTasks,
                     onNavigate: widget.onNavigate,
                   ),
-                  const SizedBox(height: 14),
-                  const SectionTitle('Kebiasaan'),
+                  const SizedBox(height: 18),
+                  _inset(const SectionTitle('Kebiasaan')),
                   const SizedBox(height: 4),
-                  HabitPanel(
-                    now: now,
-                    routineDays: st.routineDaysIn(monthKey),
-                    onOpenTracker: () => _showRoutineSheet(context, monthKey),
+                  _inset(
+                    HabitPanel(
+                      now: now,
+                      routineDays: st.routineDaysIn(monthKey),
+                      onOpenTracker: () => _showRoutineSheet(context, monthKey),
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  MealSection(
-                    now: now,
-                    onAll: () => widget.onNavigate('planning'),
+                  _inset(
+                    MealSection(
+                      now: now,
+                      onAll: () => widget.onNavigate('planning'),
+                    ),
                   ),
                   const SizedBox(height: 14),
-                  const SectionTitle('Lainnya'),
+                  _inset(const SectionTitle('Lainnya')),
                   const SizedBox(height: 4),
-                  QuickLinks(onNavigate: widget.onNavigate),
+                  _inset(QuickLinks(onNavigate: widget.onNavigate)),
                 ],
               ),
             ),
@@ -160,6 +163,11 @@ class _HomePageState extends State<HomePage>
       },
     );
   }
+
+  Widget _inset(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: child,
+  );
 
   // ---------------------------------------------------------------- header
   Widget _header(DateTime now, AppState st) {
@@ -192,47 +200,7 @@ class _HomePageState extends State<HomePage>
             color: _navy,
           ),
         ),
-        const SizedBox(height: 9),
-        // Streak & XP selalu terlihat dan terhubung langsung ke AppState.
-        // Wrap supaya dua chip turun baris di layar sempit / skala teks 2.0.
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            _headerChip('🔥 ${st.streak} Hari Aktif'),
-            _headerChip('⚡ Level ${st.level} · ${st.xp} XP'),
-          ],
-        ),
       ],
-    );
-  }
-
-  Widget _headerChip(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _border),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: .04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Text(
-        text,
-        maxLines: 1,
-        style: const TextStyle(
-          fontFamily: 'Manrope',
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          color: _navy,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
-      ),
     );
   }
 

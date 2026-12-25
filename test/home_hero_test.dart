@@ -111,7 +111,7 @@ void main() {
     }
   }
 
-  testWidgets('header menampilkan streak dan XP dari AppState', (tester) async {
+  testWidgets('panggung pilar menampilkan rentetan dan level dari AppState', (tester) async {
     final oldStreak = AppState.I.streak;
     final oldXp = AppState.I.xp;
     addTearDown(() {
@@ -123,11 +123,9 @@ void main() {
 
     await pumpHome(tester);
 
-    expect(find.text('🔥 9 Hari Aktif'), findsOneWidget);
-    expect(
-      find.text('⚡ Level ${AppState.I.level} · 4321 XP'),
-      findsOneWidget,
-    );
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('hari beruntun'), findsOneWidget);
+    expect(find.byKey(const Key('pilar-level')), findsOneWidget);
   });
 
   for (final (width, scale) in const [(320.0, 2.0), (412.0, 1.3)]) {

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:self_volta/pages/home/streak.dart';
 import 'package:self_volta/pages/home/water_sheet.dart';
 import 'package:self_volta/pages/money_calc.dart';
 import 'package:self_volta/pages/money_day_sheet.dart';
@@ -32,6 +33,7 @@ void main() {
   final plan = kProgram.first;
   final open = <String, void Function(BuildContext)>{
     'nada sholat': showPrayerNotifSheet,
+    'hari beruntun': showStreakSheet,
     'air minum': showWaterSheet,
     'catat uang': (c) => showMoneyEntry(c, kind: MoneyKind.keluar),
     'kalkulator': showMoneyCalc,

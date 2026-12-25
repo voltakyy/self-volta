@@ -46,14 +46,14 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Jadwal'), findsOneWidget);
+      expect(find.byKey(const Key('pilar-jadwal')), findsOneWidget);
       expect(find.text('Air minum'), findsOneWidget);
-      expect(find.text('0,6 L'), findsOneWidget);
+      expect(find.textContaining('0,6 L'), findsOneWidget);
 
       // Update air dari luar Beranda ikut sinkron live.
       await tester.runAsync(() => AppState.I.addWaterMlToday(600));
       await tester.pump(const Duration(milliseconds: 80));
-      expect(find.text('1,2 L'), findsOneWidget);
+      expect(find.textContaining('1,2 L'), findsOneWidget);
 
       Future<void> tapKey(String key) async {
         await tester.tap(find.byKey(Key(key)));
@@ -70,8 +70,7 @@ void main() {
       ).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Jadwal'));
-      await tester.pumpAndSettle();
+      await tapKey('pilar-jadwal');
       await tapKey('pilar-latihan');
       await tapKey('pilar-fokus');
       await tapKey('pilar-uang');

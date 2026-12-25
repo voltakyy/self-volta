@@ -1,9 +1,6 @@
-// Pilar Harian: jadwal, air, latihan, fokus, dan uang.
-//
-// Satu bahasa bentuk untuk semua: panel putih datar. Yang membedakan tiap
-// pilar adalah isinya sendiri, bukan hiasan — jadwal memperlihatkan jam,
-// air mengisi wadahnya, latihan memperagakan gerakan, fokus menutup cincin,
-// uang membandingkan belanja dengan perjalanan bulan.
+// Pilar Harian: panggung gelap berisi wajik beda ukuran, saling mengunci
+// miring. Ukuran = seberapa sering dipakai, garis tepi = progres hari ini.
+// Uang memakai bentuk karcis karena isinya angka dan dua tombol.
 
 import 'dart:math' as math;
 
@@ -17,7 +14,69 @@ import '../../workout/move_figure.dart';
 import '../../workout/workout_data.dart';
 import '../money_sheets.dart';
 import '../task_editor.dart';
+import 'diamond.dart';
+import 'streak.dart';
 import 'water_sheet.dart';
+
+const _night = Color(0xFF12162E);
+const _indigo = [Color(0xFF6A5CFF), Color(0xFF4338CA)];
+const _amber = [Color(0xFFFFC94D), Color(0xFFFF9F1C)];
+const _rose = [Color(0xFFE0457B), Color(0xFFB5215A)];
+const _deep = [Color(0xFF123A5C), Color(0xFF0C2A45)];
+const _dim = [Color(0xFF232A4D), Color(0xFF1B2140)];
+const _soft = Color(0xE6FFFFFF);
+
+/// Semua angka pilar hari ini, dihitung sekali untuk kedua susunan.
+class _Today {
+  final DateTime now;
+  final List<SvTask> tasks;
+  _Today(this.now, this.tasks);
+
+  final st = AppState.I;
+  int get nowMin => now.hour * 60 + now.minute;
+  int get done => tasks.where((t) => t.done).length;
+
+  /// Yang terdekat dulu; tugas terlewat menyusul, tanpa jam paling akhir.
+  SvTask? get next {
+    final open = tasks.where((t) => !t.done);
+    return [
+      ...open.where((t) => t.timeMin >= nowMin),
+      ...open.where((t) => t.timeMin >= 0 && t.timeMin < nowMin),
+      ...open.where((t) => t.timeMin < 0),
+    ].firstOrNull;
+  }
+
+  bool get late => next != null && next!.timeMin >= 0 && next!.timeMin < nowMin;
+
+  String get when {
+    final t = next;
+    if (t == null) return '';
+    if (t.timeMin < 0) return 'kapan saja';
+    if (late) return 'terlewat';
+    final min = t.timeMin - nowMin;
+    if (min < 1) return 'sekarang';
+    final h = min ~/ 60, m = min % 60;
+    if (h == 0) return '$m menit lagi';
+    return m == 0 ? '$h jam lagi' : '$h jam $m mnt lagi';
+  }
+
+  String get idle => tasks.isEmpty ? 'Belum ada rencana' : 'Semua beres';
+
+  WorkoutPlan? get plan => programFor(now.weekday, st.workoutReminderDays);
+  bool get trained => st.pillarsOn(AppState.todayKey).contains('latihan');
+  String get move => trained
+      ? 'Selesai'
+      : plan == null
+      ? 'Peregangan'
+      : plan!.title;
+  String get moveSub => trained
+      ? 'Bagus, istirahat cukup'
+      : plan == null
+      ? '${kStretchPlans.first.minutes} menit, hari pemulihan'
+      : '${plan!.minutes} menit, ${st.workoutReminderTimeLabel}';
+
+  int get study => st.studyMinutesOn(AppState.todayKey);
+}
 
 class PilarHarian extends StatelessWidget {
   final DateTime now;
@@ -32,288 +91,337 @@ class PilarHarian extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Teks sangat besar: petak sempit ditumpuk supaya tidak terpotong.
-    final stack = MediaQuery.textScalerOf(context).scale(1) > 1.45;
-    final air = WaterPilar(tall: !stack);
-    final latihan = WorkoutPilar(now: now, onTap: () => onNavigate('workout'));
-    final fokus = StudyPilar(now: now, onTap: () => onNavigate('study'));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SchedulePilar(now: now, tasks: tasks, onNavigate: onNavigate),
-        const SizedBox(height: 10),
-        if (stack) ...[
-          air,
-          const SizedBox(height: 10),
-          latihan,
-          const SizedBox(height: 10),
-          fokus,
-        ] else
-          IntrinsicHeight(
+    final d = _Today(now, tasks);
+    // Teks besar tidak muat di dalam wajik: pakai susunan baris.
+    final big = MediaQuery.textScalerOf(context).scale(1) > 1.1;
+    final n = d.st.pillarsOn(AppState.todayKey).length;
+    return Material(
+      color: _night,
+      borderRadius: BorderRadius.circular(36),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StreakStrip(now: now),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 9, child: air),
-                const SizedBox(width: 10),
                 Expanded(
-                  flex: 11,
-                  child: Column(
-                    children: [
-                      Expanded(child: latihan),
-                      const SizedBox(height: 10),
-                      Expanded(child: fokus),
-                    ],
+                  child: Text(
+                    'Pilar harian',
+                    style: sv(20, w: FontWeight.w800, c: Colors.white, ls: -.6),
                   ),
+                ),
+                Text(
+                  '$n dari ${AppState.pillars.length}',
+                  style: sv(14, w: FontWeight.w700, c: _soft, tab: true),
                 ),
               ],
             ),
           ),
-        const SizedBox(height: 10),
-        MoneyPilar(onOpen: () => onNavigate('keuangan')),
-      ],
-    );
-  }
-}
-
-// ------------------------------------------------------------------ jadwal
-class SchedulePilar extends StatelessWidget {
-  final DateTime now;
-  final List<SvTask> tasks;
-  final ValueChanged<String> onNavigate;
-  const SchedulePilar({
-    super.key,
-    required this.now,
-    required this.tasks,
-    required this.onNavigate,
-  });
-
-  static String until(int min) {
-    if (min < 1) return 'Sekarang';
-    final h = min ~/ 60, m = min % 60;
-    if (h == 0) return '$m menit lagi';
-    return m == 0 ? '$h jam lagi' : '$h jam $m mnt lagi';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final nowMin = now.hour * 60 + now.minute;
-    final open = tasks.where((t) => !t.done).toList();
-    final done = tasks.length - open.length;
-    // Yang terdekat dulu; tugas terlewat menyusul, tanpa jam paling akhir.
-    final upcoming = open.where((t) => t.timeMin >= nowMin).toList();
-    final late = open
-        .where((t) => t.timeMin >= 0 && t.timeMin < nowMin)
-        .toList();
-    final queue = [...upcoming, ...late, ...open.where((t) => t.timeMin < 0)];
-    final next = queue.isEmpty ? null : queue.first;
-    final rest = queue.skip(1).take(2).toList();
-
-    return Panel(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () {
-              iosTapBuzz();
-              onNavigate('jadwal');
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('Jadwal', style: sv(14, w: FontWeight.w800)),
-                  ),
-                  Text(
-                    tasks.isEmpty ? 'Buka' : '$done dari ${tasks.length} selesai',
-                    style: sv(12.5, w: FontWeight.w600, c: Star.mut, tab: true),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 19,
-                    color: Star.faint,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (tasks.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: ProgressLine(done / tasks.length, height: 5),
-            ),
-          if (next == null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-              child: Text(
-                tasks.isEmpty
-                    ? 'Belum ada rencana untuk hari ini.'
-                    : 'Semua tugas hari ini selesai.',
-                style: sv(15, w: FontWeight.w700, h: 1.35),
-              ),
-            )
+          if (big)
+            _Rows(d, onNavigate)
           else
-            _nextRow(context, next, nowMin),
-          for (final t in rest) _smallRow(context, t, nowMin),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-              child: TextButton.icon(
-                onPressed: () {
-                  iosTapBuzz();
-                  showTodoEditor(context);
-                },
-                icon: const Icon(Icons.add_rounded, size: 19),
-                label: Text(
-                  'Tambah tugas',
-                  style: sv(13.5, w: FontWeight.w700, c: Star.star),
-                ),
-              ),
+            LayoutBuilder(
+              builder: (context, box) => _Cluster(d, onNavigate, box.maxWidth),
             ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+            child: MoneyTicket(onOpen: () => onNavigate('keuangan')),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _nextRow(BuildContext context, SvTask t, int nowMin) {
-    final hasTime = t.timeMin >= 0;
-    final overdue = hasTime && t.timeMin < nowMin;
-    final note = t.note
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .join(', ');
-    return InkWell(
-      onTap: () => showTodoEditor(context, existing: t),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (hasTime)
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: timeLabel(t.timeMin),
-                            style: sv(
-                              28,
-                              w: FontWeight.w800,
-                              c: overdue ? Paper.amberInk : Star.ink,
-                              h: 1.1,
-                              ls: -1,
-                              tab: true,
-                            ),
-                          ),
-                          TextSpan(
-                            text: overdue
-                                ? '  terlewat'
-                                : '  ${until(t.timeMin - nowMin)}',
-                            style: sv(
-                              13,
-                              w: FontWeight.w600,
-                              c: overdue ? Paper.amberInk : Star.mut,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 3),
-                  Text(
-                    t.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: sv(16, w: FontWeight.w700, h: 1.3, ls: -.2),
-                  ),
-                  if (note.isNotEmpty)
-                    Text(
-                      note,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: sv(13, c: Star.mut, h: 1.4),
-                    ),
-                ],
-              ),
-            ),
-            _check(t, 28),
-          ],
-        ),
+// ------------------------------------------------------------ susunan wajik
+class _Cluster extends StatelessWidget {
+  final _Today d;
+  final ValueChanged<String> go;
+  final double width;
+  const _Cluster(this.d, this.go, this.width);
+
+  @override
+  Widget build(BuildContext context) {
+    final k = width / 360;
+    // Titik pusat dan setengah diagonal pada lebar 360. Dua wajik bersinggungan
+    // saat |dx| + |dy| sama dengan jumlah setengah diagonalnya.
+    Widget at(double x, double y, double r, Widget Function(double r) build) =>
+        Positioned(left: (x - r) * k, top: (y - r) * k, child: build(r * k));
+    final next = d.next;
+    final mq = MediaQuery.of(context);
+    // Tulisan ikut mengecil atau membesar bersama wajiknya.
+    return MediaQuery(
+      data: mq.copyWith(
+        textScaler: TextScaler.linear(mq.textScaler.scale(1) * k),
       ),
-    );
-  }
-
-  Widget _smallRow(BuildContext context, SvTask t, int nowMin) {
-    final overdue = t.timeMin >= 0 && t.timeMin < nowMin;
-    return InkWell(
-      onTap: () => showTodoEditor(context, existing: t),
-      child: Container(
-        margin: const EdgeInsets.only(left: 16),
-        padding: const EdgeInsets.only(right: 8),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Star.lineSoft)),
-        ),
-        child: Row(
+      child: SizedBox(
+        height: 416 * k,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            SizedBox(
-              width: 48 * MediaQuery.textScalerOf(context).scale(1),
-              child: Text(
-                t.timeMin < 0 ? 'Bebas' : timeLabel(t.timeMin),
-                style: sv(
-                  13,
-                  w: FontWeight.w700,
-                  c: overdue ? Paper.amberInk : Star.mut,
-                  tab: true,
+            Positioned.fill(child: CustomPaint(painter: _GhostPainter(k))),
+            at(128, 126, 120, _jadwal),
+            at(284, 80, 74, _fokus),
+            at(246, 250, 112, _latihan),
+            at(92, 312, 88, (r) => _AirDiamond(r)),
+            at(
+              38,
+              38,
+              30,
+              (r) => Tooltip(
+                message: 'Tambah tugas',
+                child: Diamond(
+                  r: r,
+                  fill: _dim,
+                  label: 'Tambah tugas',
+                  tapKey: const Key('pilar-tambah'),
+                  onTap: () => showTodoEditor(context),
+                  child: const Icon(Icons.add_rounded, color: Colors.white),
                 ),
               ),
             ),
-            Expanded(
-              child: Text(
-                t.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: sv(14, w: FontWeight.w600),
+            if (next != null)
+              at(
+                42,
+                204,
+                30,
+                (r) => Diamond(
+                  r: r,
+                  fill: const [Colors.white, Color(0xFFE4E6FF)],
+                  label: 'Tandai ${next.title} selesai',
+                  tapKey: Key('home-check-${next.id}'),
+                  onTap: () {
+                    triumphBuzz();
+                    AppState.I.toggleTodo(next.id);
+                  },
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Color(0xFF4338CA),
+                  ),
+                ),
               ),
-            ),
-            _check(t, 22),
+            at(304, 362, 42, (r) => _level(context, r)),
           ],
         ),
       ),
     );
   }
 
-  Widget _check(SvTask t, double size) => IconButton(
-    key: Key('home-check-${t.id}'),
-    tooltip: 'Tandai ${t.title} selesai',
-    onPressed: () {
-      triumphBuzz();
-      AppState.I.toggleTodo(t.id);
-    },
-    icon: Icon(
-      t.done ? Icons.check_circle_rounded : Icons.circle_outlined,
-      size: size,
-      color: t.done ? Star.star : Star.overlay,
+  Widget _jadwal(double r) {
+    final t = d.next;
+    final total = d.tasks.length;
+    return Diamond(
+      r: r,
+      fill: _indigo,
+      progress: total == 0 ? 0 : d.done / total,
+      tapKey: const Key('pilar-jadwal'),
+      label:
+          'Jadwal, ${d.done} dari $total selesai. '
+          '${t == null ? d.idle : 'Berikutnya ${t.title}, ${d.when}'}',
+      onTap: () => go('jadwal'),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Jadwal',
+            style: sv(13.5, w: FontWeight.w700, c: _soft),
+          ),
+          if (t == null)
+            _fit(r, 1.2, Text(d.idle, style: _big(22)))
+          else ...[
+            _fit(
+              r,
+              1.2,
+              Text(
+                t.timeMin < 0 ? 'Bebas' : timeLabel(t.timeMin),
+                style: _big(42),
+              ),
+            ),
+            Text(
+              d.when,
+              style: sv(
+                12.5,
+                w: FontWeight.w700,
+                c: d.late ? const Color(0xFFFFE08A) : _soft,
+              ),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: r * 1.02,
+              child: Text(
+                t.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: sv(14, w: FontWeight.w800, c: Colors.white, h: 1.25),
+              ),
+            ),
+          ],
+          if (total > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                '${d.done}/$total',
+                style: sv(12.5, w: FontWeight.w700, c: _soft, tab: true),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _latihan(double r) => Diamond(
+    r: r,
+    fill: _amber,
+    edge: _amber.first,
+    progress: d.trained ? 1 : 0,
+    tapKey: const Key('pilar-latihan'),
+    label: 'Latihan, ${d.move}, ${d.moveSub}',
+    onTap: () => go('workout'),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: r * 1.02,
+          child: d.trained
+              ? Icon(Icons.check_rounded, size: r * .6, color: Star.ink)
+              : MoveFigure(
+                  d.plan?.art ?? kStretchPlans.first.art,
+                  animate: true,
+                  reps: 4,
+                  body: _night,
+                  accent: Colors.white,
+                  prop: const Color(0x55281A00),
+                ),
+        ),
+        SizedBox(
+          width: r * 1.3,
+          child: Text(
+            d.move,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: sv(17, w: FontWeight.w800, c: _night, h: 1.15, ls: -.4),
+          ),
+        ),
+        const SizedBox(height: 3),
+        SizedBox(
+          width: r * .9,
+          child: Text(
+            d.moveSub,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: sv(12.5, w: FontWeight.w700, c: _night, h: 1.25),
+          ),
+        ),
+        // Bagian bawah wajik menyempit: angkat isinya sedikit.
+        SizedBox(height: r * .3),
+      ],
     ),
   );
+
+  Widget _fokus(double r) => Diamond(
+    r: r,
+    fill: _rose,
+    edge: const Color(0xFFFF8DB4),
+    progress: d.study / AppState.studyDailyTarget,
+    tapKey: const Key('pilar-fokus'),
+    label: 'Fokus belajar, ${d.study} dari ${AppState.studyDailyTarget} menit',
+    onTap: () => go('study'),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Fokus',
+          style: sv(13.5, w: FontWeight.w700, c: _soft),
+        ),
+        _fit(r, 1, Text('${d.study} mnt', style: _big(26))),
+        Text(
+          'dari ${AppState.studyDailyTarget}',
+          style: sv(12, w: FontWeight.w600, c: _soft, h: 1.3),
+        ),
+      ],
+    ),
+  );
+
+  Widget _level(BuildContext context, double r) {
+    final st = d.st;
+    return Diamond(
+      r: r,
+      fill: _dim,
+      stroke: 3,
+      edge: const Color(0xFFB7A6FF),
+      progress: st.levelProgress,
+      tapKey: const Key('pilar-level'),
+      label: 'Level ${st.level}, ${st.xpInLevel} dari ${st.targetXpInLevel} XP',
+      onTap: () => showStreakSheet(context),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Level',
+            style: sv(12, w: FontWeight.w600, c: _soft, h: 1.1),
+          ),
+          Text('${st.level}', style: _big(20)),
+        ],
+      ),
+    );
+  }
+}
+
+TextStyle _big(double s) => sv(
+  s,
+  w: FontWeight.w800,
+  c: Colors.white,
+  h: 1.12,
+  ls: -s * .04,
+  tab: true,
+);
+
+Widget _fit(double r, double w, Widget child) => SizedBox(
+  width: r * w,
+  child: FittedBox(fit: BoxFit.scaleDown, child: child),
+);
+
+/// Wajik samar di belakang, membuat susunannya terasa berlapis.
+class _GhostPainter extends CustomPainter {
+  final double k;
+  const _GhostPainter(this.k);
+  @override
+  void paint(Canvas canvas, Size size) {
+    void g(double x, double y, double r, Color c) {
+      canvas
+        ..save()
+        ..translate((x - r) * k, (y - r) * k)
+        ..drawPath(diamondPath(Size.square(r * 2 * k)), Paint()..color = c)
+        ..restore();
+    }
+
+    g(226, 20, 62, const Color(0x3D6A5CFF));
+    g(176, 384, 70, const Color(0x331590C9));
+    g(352, 372, 66, const Color(0x2EFF9F1C));
+    g(4, 118, 74, const Color(0x246A5CFF));
+  }
+
+  @override
+  bool shouldRepaint(_GhostPainter o) => o.k != k;
 }
 
 // --------------------------------------------------------------------- air
-/// Petaknya sendiri adalah wadahnya: air naik dari dasar sesuai jumlah minum.
-class WaterPilar extends StatefulWidget {
-  final bool tall;
-  const WaterPilar({super.key, this.tall = true});
+/// Wajiknya sendiri adalah wadahnya: air naik dari dasar sesuai jumlah minum.
+class _AirDiamond extends StatefulWidget {
+  final double r;
+  const _AirDiamond(this.r);
 
   @override
-  State<WaterPilar> createState() => _WaterPilarState();
+  State<_AirDiamond> createState() => _AirDiamondState();
 }
 
-class _WaterPilarState extends State<WaterPilar>
+class _AirDiamondState extends State<_AirDiamond>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
@@ -330,14 +438,13 @@ class _WaterPilarState extends State<WaterPilar>
   }
 
   @override
-  void didUpdateWidget(covariant WaterPilar old) {
+  void didUpdateWidget(covariant _AirDiamond old) {
     super.didUpdateWidget(old);
     final f = _frac;
     if ((f - _to).abs() > .001) {
       _from = _level;
       _to = f;
-      final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-      if (still) {
+      if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
         _c.value = 1;
       } else {
         _c.forward(from: 0);
@@ -358,56 +465,32 @@ class _WaterPilarState extends State<WaterPilar>
   Widget build(BuildContext context) {
     final st = AppState.I;
     final ml = st.waterMlToday, target = st.dailyWaterMl;
-    final done = ml >= target;
-    return Semantics(
+    return Diamond(
+      r: widget.r,
+      fill: _deep,
+      edge: const Color(0xFF5CC8F2),
+      progress: ml / target,
+      tapKey: const Key('pilar-air'),
       label:
           'Air minum ${litres(ml)} dari ${litres(target)} liter. Ketuk untuk mencatat.',
-      button: true,
-      child: Panel(
-        key: const Key('pilar-air'),
-        padding: EdgeInsets.zero,
-        onTap: () => showWaterSheet(context),
-        child: CustomPaint(
-          painter: _WaterPainter(_c, () => _level),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Air minum', style: sv(14, w: FontWeight.w800)),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${litres(ml)} L',
-                    style: sv(28, w: FontWeight.w800, h: 1.15, ls: -1, tab: true),
-                  ),
-                ),
-                Text(
-                  done ? 'Target tercapai' : 'dari ${litres(target)} L',
-                  style: sv(12.5, w: FontWeight.w600, c: Star.mut),
-                ),
-                if (widget.tall) const Spacer(),
-                const SizedBox(height: 18),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: Star.ink,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.add_rounded,
-                      size: 24,
-                      color: Star.onAccent,
-                    ),
-                  ),
-                ),
-              ],
+      onTap: () => showWaterSheet(context),
+      child: CustomPaint(
+        painter: _WaterPainter(_c, () => _level),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Air minum',
+              style: sv(13, w: FontWeight.w700, c: _soft),
             ),
-          ),
+            _fit(widget.r, 1.2, Text('${litres(ml)} L', style: _big(30))),
+            Text(
+              ml >= target ? 'tercapai' : 'dari ${litres(target)} L',
+              style: sv(12.5, w: FontWeight.w600, c: _soft, h: 1.3),
+            ),
+            const SizedBox(height: 2),
+            const Icon(Icons.add_rounded, size: 22, color: Colors.white),
+          ],
         ),
       ),
     );
@@ -439,240 +522,341 @@ class _WaterPainter extends CustomPainter {
     }
 
     final ph = anim.value * math.pi * 3;
-    wave(ph + 1.8, 4, const Color(0xFFCDEFF6));
-    wave(ph, 0, const Color(0xFF9FDDEA));
+    wave(ph + 1.8, 4, const Color(0xFF2C9FCF));
+    wave(ph, 0, const Color(0xFF0E76A8));
   }
 
   @override
   bool shouldRepaint(covariant _WaterPainter old) => true;
 }
 
-// ----------------------------------------------------------------- latihan
-class WorkoutPilar extends StatelessWidget {
-  final DateTime now;
-  final VoidCallback onTap;
-  const WorkoutPilar({super.key, required this.now, required this.onTap});
+// ------------------------------------------------------- susunan teks besar
+class _Rows extends StatelessWidget {
+  final _Today d;
+  final ValueChanged<String> go;
+  const _Rows(this.d, this.go);
 
   @override
   Widget build(BuildContext context) {
-    final st = AppState.I;
-    final plan = programFor(now.weekday, st.workoutReminderDays);
-    final done = st.workoutLogsOn(AppState.todayKey).any((l) => !l.isStretch);
-    final title = done
-        ? 'Latihan selesai'
-        : plan == null
-        ? 'Hari pemulihan'
-        : plan.title;
-    final sub = done
-        ? 'Bagus, istirahat cukup'
-        : plan == null
-        ? 'Peregangan ${kStretchPlans.first.minutes} menit'
-        : '${plan.minutes} menit, ${st.workoutReminderTimeLabel}';
-    return HillPanel(
-      padding: EdgeInsets.zero,
-      radius: 20,
-      horizon: .74,
-      child: InkWell(
-        key: const Key('pilar-latihan'),
-        onTap: () {
-          iosTapBuzz();
-          onTap();
-        },
-        child: Stack(
-          children: [
-            Positioned(
-              right: -4,
-              bottom: 4,
-              width: 92,
-              child: MoveFigure(
-                plan?.art ?? kStretchPlans.first.art,
-                animate: !done,
-                reps: 4,
-                body: const Color(0xFFF1F7F7),
-                prop: Colors.transparent,
-              ),
-            ),
-            SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 44),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: sv(14, w: FontWeight.w800, c: Colors.white, h: 1.25),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: sv(12, c: const Color(0xD9FFFFFF), h: 1.3),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------------------- fokus
-class StudyPilar extends StatelessWidget {
-  final DateTime now;
-  final VoidCallback onTap;
-  const StudyPilar({super.key, required this.now, required this.onTap});
-
-  static const target = 50;
-
-  @override
-  Widget build(BuildContext context) {
-    final today = AppState.todayKey;
-    final min = AppState.I.studySessions
-        .where((s) => s.date == today)
-        .fold<int>(0, (a, s) => a + s.minutes);
-    return Panel(
-      key: const Key('pilar-fokus'),
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      onTap: onTap,
-      child: Row(
+    final st = d.st, t = d.next, total = d.tasks.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Fokus belajar', style: sv(14, w: FontWeight.w800, h: 1.25)),
-                const SizedBox(height: 2),
-                Text(
-                  min >= target ? '$min menit, tercapai' : '$min dari $target menit',
-                  style: sv(12, c: Star.mut, h: 1.3, tab: true),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 46,
-            height: 46,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.expand(
-                  child: CircularProgressIndicator(
-                    value: (min / target).clamp(0.0, 1.0),
-                    strokeWidth: 5,
-                    strokeCap: StrokeCap.round,
-                    backgroundColor: Star.fillStrong,
-                    valueColor: const AlwaysStoppedAnimation(Star.star),
+          _row(
+            'pilar-jadwal',
+            _indigo,
+            Icons.event_note_rounded,
+            total == 0 ? 0 : d.done / total,
+            t == null ? 'Jadwal' : t.title,
+            t == null
+                ? d.idle
+                : '${t.timeMin < 0 ? '' : '${timeLabel(t.timeMin)}, '}${d.when}',
+            () => go('jadwal'),
+            trailing: t == null
+                ? null
+                : IconButton(
+                    key: Key('home-check-${t.id}'),
+                    tooltip: 'Tandai ${t.title} selesai',
+                    onPressed: () {
+                      triumphBuzz();
+                      AppState.I.toggleTodo(t.id);
+                    },
+                    icon: const Icon(
+                      Icons.circle_outlined,
+                      color: Colors.white,
+                      size: 28,
+                    ),
                   ),
-                ),
-                const Icon(Icons.play_arrow_rounded, size: 22, color: Star.ink),
-              ],
-            ),
+          ),
+          _row(
+            'pilar-tambah',
+            _dim,
+            Icons.add_rounded,
+            null,
+            'Tambah tugas',
+            null,
+            () => showTodoEditor(context),
+          ),
+          _row(
+            'pilar-latihan',
+            _amber,
+            Icons.fitness_center_rounded,
+            d.trained ? 1 : 0,
+            d.trained ? 'Latihan selesai' : d.move,
+            d.moveSub,
+            () => go('workout'),
+            ink: _night,
+          ),
+          _row(
+            'pilar-air',
+            _deep,
+            Icons.water_drop_rounded,
+            st.waterMlToday / st.dailyWaterMl,
+            'Air minum',
+            '${litres(st.waterMlToday)} L dari ${litres(st.dailyWaterMl)} L',
+            () => showWaterSheet(context),
+          ),
+          _row(
+            'pilar-fokus',
+            _rose,
+            Icons.school_rounded,
+            d.study / AppState.studyDailyTarget,
+            'Fokus belajar',
+            '${d.study} dari ${AppState.studyDailyTarget} menit',
+            () => go('study'),
+          ),
+          _row(
+            'pilar-level',
+            _dim,
+            Icons.star_rounded,
+            st.levelProgress,
+            'Level ${st.level}',
+            '${st.targetXpInLevel - st.xpInLevel} XP lagi',
+            () => showStreakSheet(context),
           ),
         ],
       ),
     );
   }
+
+  Widget _row(
+    String key,
+    List<Color> fill,
+    IconData icon,
+    double? progress,
+    String title,
+    String? sub,
+    VoidCallback onTap, {
+    Color ink = Colors.white,
+    Widget? trailing,
+  }) => Row(
+    children: [
+      Expanded(
+        child: InkWell(
+          key: Key(key),
+          onTap: () {
+            iosTapBuzz();
+            onTap();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Diamond(
+                    r: 32,
+                    stroke: 3,
+                    fill: fill,
+                    progress: progress,
+                    label: '',
+                    child: Icon(icon, size: 22, color: ink),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: sv(16, w: FontWeight.w800, c: Colors.white),
+                      ),
+                      if (sub != null)
+                        Text(sub, style: sv(13, c: _soft, h: 1.35)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      ?trailing,
+    ],
+  );
 }
 
 // -------------------------------------------------------------------- uang
-class MoneyPilar extends StatelessWidget {
+/// Karcis: jatah hari ini di atas sobekan, dua tombol catat di bawahnya.
+class MoneyTicket extends StatelessWidget {
   final VoidCallback onOpen;
-  const MoneyPilar({super.key, required this.onOpen});
+  const MoneyTicket({super.key, required this.onOpen});
+
+  static const _paper = Color(0xFFCFF7E1);
 
   @override
   Widget build(BuildContext context) {
     final m = AppState.I.moneyNow;
     final over = m.leftToday < 0;
-    return Panel(
-      key: const Key('pilar-uang'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      onTap: onOpen,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  over ? 'Lewat jatah hari ini' : 'Sisa jatah hari ini',
-                  style: sv(14, w: FontWeight.w800),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipPath(
+          clipper: const _TicketClip(top: true),
+          child: Material(
+            color: _paper,
+            child: InkWell(
+              key: const Key('pilar-uang'),
+              onTap: () {
+                iosTapBuzz();
+                onOpen();
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      over ? 'Lewat jatah hari ini' : 'Sisa jatah hari ini',
+                      style: sv(14, w: FontWeight.w700),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        rp(m.leftToday.abs()),
+                        style: sv(
+                          38,
+                          w: FontWeight.w800,
+                          c: over ? Paper.coralInk : _night,
+                          h: 1.2,
+                          ls: -1.7,
+                          tab: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    MoneyPace(m, track: const Color(0xFFA3DFC0)),
+                  ],
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 19,
-                color: Star.faint,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              rp(m.leftToday.abs()),
-              style: sv(
-                32,
-                w: FontWeight.w800,
-                c: over ? Paper.amberInk : Star.ink,
-                h: 1.15,
-                ls: -1.3,
-                tab: true,
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          MoneyPace(m),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  key: const Key('pilar-keluar'),
-                  onPressed: () => showMoneyEntry(context),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Star.ink,
-                    minimumSize: const Size(0, 46),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: const FittedBox(child: Text('Catat keluar')),
+        ),
+        ClipPath(
+          clipper: const _TicketClip(top: false),
+          child: Material(
+            color: _paper,
+            child: CustomPaint(
+              painter: const _TearPainter(),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _act(
+                      context,
+                      'pilar-keluar',
+                      Icons.north_east_rounded,
+                      'Catat keluar',
+                      MoneyKind.keluar,
+                    ),
+                    const VerticalDivider(
+                      width: 1,
+                      indent: 16,
+                      endIndent: 14,
+                      color: Color(0xFF8FCDAE),
+                    ),
+                    _act(
+                      context,
+                      'pilar-masuk',
+                      Icons.south_west_rounded,
+                      'Catat masuk',
+                      MoneyKind.masuk,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('pilar-masuk'),
-                  onPressed: () =>
-                      showMoneyEntry(context, kind: MoneyKind.masuk),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: const FittedBox(child: Text('Catat masuk')),
-                ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _act(
+    BuildContext context,
+    String key,
+    IconData icon,
+    String label,
+    MoneyKind kind,
+  ) => Expanded(
+    child: InkWell(
+      key: Key(key),
+      onTap: () {
+        iosTapBuzz();
+        showMoneyEntry(context, kind: kind);
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: _night),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: sv(15, w: FontWeight.w800, c: _night),
               ),
             ],
           ),
-        ],
+        ),
       ),
-    );
+    ),
+  );
+}
+
+class _TicketClip extends CustomClipper<Path> {
+  final bool top;
+  const _TicketClip({required this.top});
+  @override
+  Path getClip(Size s) {
+    const r = Radius.circular(24);
+    final y = top ? s.height : 0.0;
+    final body = Path()
+      ..addRRect(
+        RRect.fromRectAndCorners(
+          Offset.zero & s,
+          topLeft: top ? r : Radius.zero,
+          topRight: top ? r : Radius.zero,
+          bottomLeft: top ? Radius.zero : r,
+          bottomRight: top ? Radius.zero : r,
+        ),
+      );
+    final holes = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, y), radius: 11))
+      ..addOval(Rect.fromCircle(center: Offset(s.width, y), radius: 11));
+    return Path.combine(PathOperation.difference, body, holes);
   }
+
+  @override
+  bool shouldReclip(_TicketClip o) => o.top != top;
+}
+
+class _TearPainter extends CustomPainter {
+  const _TearPainter();
+  @override
+  void paint(Canvas canvas, Size s) {
+    final pen = Paint()
+      ..color = _night
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    for (var x = 20.0; x < s.width - 16; x += 8) {
+      canvas.drawLine(Offset(x, 1.2), Offset(x + .1, 1.2), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TearPainter o) => false;
 }
 
 /// Belanja dibanding perjalanan bulan: isi bilah = budget terpakai, garis
 /// tegak = hari ini. Isi di belakang garis berarti ritmenya aman.
 class MoneyPace extends StatelessWidget {
   final MoneyMonth m;
-  const MoneyPace(this.m, {super.key});
+  final Color track;
+  const MoneyPace(this.m, {super.key, this.track = Star.fillStrong});
 
   @override
   Widget build(BuildContext context) {
@@ -690,6 +874,7 @@ class MoneyPace extends StatelessWidget {
           m.usedFrac,
           mark: m.isCurrent ? m.timeFrac : null,
           color: color,
+          track: track,
           height: 9,
         ),
         const SizedBox(height: 6),

@@ -879,6 +879,11 @@ class AppState extends ChangeNotifier {
   static String _dateKeyOf(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  static const studyDailyTarget = 50;
+  int studyMinutesOn(String date) => studySessions
+      .where((s) => s.date == date)
+      .fold(0, (a, s) => a + s.minutes);
+
   int get studyMinutesWeek {
     final monday = _mondayKey(DateTime.now());
     var sum = 0;
@@ -949,6 +954,8 @@ class AppState extends ChangeNotifier {
         minutes: minutes.clamp(1, 600),
       ),
     ];
+    if (studyMinutesOn(todayKey) >= studyDailyTarget) claimXp('fokus', 25);
+    recalculateStreak();
     notifyListeners();
     await save();
   }
@@ -1164,8 +1171,15 @@ class AppState extends ChangeNotifier {
   }
 
   // ---- Gamifikasi & Leveling Seimbang (Anti-Jumping Bug) ----
-  int xp = 150;
-  int streak = 7;
+  int xp = 0;
+  int streak = 0;
+
+  /// Pilar yang selesai per tanggal ("yyyy-MM-dd" -> id pilar). Hari yang
+  /// sudah lewat disimpan supaya menghapus tugas lama tidak memutus rentetan.
+  Map<String, Set<String>> activeDays = {};
+
+  /// Satu saja dari pilar ini sudah membuat sebuah hari terhitung aktif.
+  static const pillars = ['jadwal', 'latihan', 'air', 'fokus', 'uang'];
 
   static const List<int> _levelThresholds = [
     0, // Level 1: 0 - 249 XP
@@ -1237,84 +1251,113 @@ class AppState extends ChangeNotifier {
 
   void removeXp(int amount) {
     xp = (xp - amount).clamp(0, 999999);
+    recalculateStreak();
     notifyListeners();
     unawaited(save());
   }
 
-  /// Hitung ulang streak harian aktif secara dinamis dari aktivitas nyata.
-  /// Memeriksa hari-hari berturut-turut di mana user aktif (tuntas tugas,
-  /// rutin, makan, air, latihan, atau transaksi).
-  int recalculateStreak() {
-    final activeDates = <String>{};
+  /// Pilar yang selesai per tanggal, dibaca langsung dari catatan aslinya.
+  Map<String, Set<String>> _pillarsFromRecords() {
+    final out = <String, Set<String>>{};
+    void add(String date, String pillar) {
+      if (date.length < 10) return;
+      (out[date.substring(0, 10)] ??= {}).add(pillar);
+    }
 
+    for (final t in todos) {
+      if (t.done) add(t.doneAt, 'jadwal');
+    }
     for (final m in routineMarks) {
-      if (m.date.length >= 10) activeDates.add(m.date.substring(0, 10));
+      add(m.date, 'jadwal');
     }
-
-    for (final log in workoutLogs) {
-      activeDates.add(log.date);
+    for (final l in workoutLogs) {
+      add(l.date, 'latihan');
     }
-
-    // Semua bulan, supaya rentetan tidak putus saat bulan berganti.
-    final marks = {for (final m in eatenM.values) ...m};
-    marks.forEach((k, v) {
-      if (v == true) {
-        final parts = k.split('_');
-        if (parts.length >= 4) {
-          final y = int.tryParse(parts[1]);
-          final m = int.tryParse(parts[2]);
-          final d = int.tryParse(parts[3]);
-          if (y != null && m != null && d != null) {
-            activeDates.add(
-              '${y.toString().padLeft(4, '0')}-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}',
-            );
-          }
-        }
-      }
-    });
-
-    workoutDone.forEach((k, v) {
-      if (v == true) {
-        final dStr = k.split('_').first;
-        if (dStr.length >= 10) activeDates.add(dStr.substring(0, 10));
-      }
-    });
-
     // Aktivitas GPS punya tanggalnya sendiri (workoutDone direset harian).
     for (final a in activities) {
-      if (a.earnsXp) activeDates.add(a.date);
+      if (a.earnsXp) add(a.date, 'latihan');
     }
-
-    final now = DateTime.now();
-    final todayStr = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final yesterday = now.subtract(const Duration(days: 1));
-    final yestStr = '${yesterday.year.toString().padLeft(4, '0')}-${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}';
-
-    int currentStreak = 0;
-    DateTime checkDate;
-
-    if (activeDates.contains(todayStr)) {
-      currentStreak++;
-      checkDate = yesterday;
-    } else if (activeDates.contains(yestStr)) {
-      currentStreak++;
-      checkDate = yesterday.subtract(const Duration(days: 1));
-    } else {
-      return streak > 0 ? streak : 1;
+    workoutDone.forEach((k, v) {
+      final d = k.split('_').first;
+      if (v && DateTime.tryParse(d) != null) add(d, 'latihan');
+    });
+    for (final x in studySessions) {
+      add(x.date, 'fokus');
     }
-
-    while (true) {
-      final dateStr = '${checkDate.year.toString().padLeft(4, '0')}-${checkDate.month.toString().padLeft(2, '0')}-${checkDate.day.toString().padLeft(2, '0')}';
-      if (activeDates.contains(dateStr)) {
-        currentStreak++;
-        checkDate = checkDate.subtract(const Duration(days: 1));
-      } else {
-        break;
+    // Id catatan uang = waktu mencatat, jadi mengisi tanggal lampau tidak
+    // menambal hari yang bolong.
+    for (final t in txns) {
+      if (t.id > 1000000000000) {
+        add(_dKey(DateTime.fromMillisecondsSinceEpoch(t.id)), 'uang');
       }
     }
+    // Kunci centang: <jenis>_<tahun>_<bulan>_<tanggal>, di semua bulan.
+    for (final month in eatenM.values) {
+      month.forEach((k, v) {
+        final p = k.split('_');
+        if (!v || p.length < 4) return;
+        final y = int.tryParse(p[1]);
+        final m = int.tryParse(p[2]);
+        final d = int.tryParse(p[3]);
+        if (y == null || m == null || d == null) return;
+        add(_dKey(DateTime(y, m, d)), p[0] == 'water' ? 'air' : 'jadwal');
+      });
+    }
+    return out;
+  }
 
-    if (currentStreak != streak && currentStreak > 0) {
-      streak = currentStreak;
+  Set<String> pillarsOn(String date) => activeDays[date] ?? const {};
+  bool get activeToday => pillarsOn(todayKey).isNotEmpty;
+
+  /// Rentetan terpanjang yang pernah tercatat.
+  int get bestStreak {
+    var best = 0, run = 0;
+    DateTime? prev;
+    for (final k in activeDays.keys.toList()..sort()) {
+      final d = DateTime.parse(k);
+      final next = prev == null
+          ? null
+          : DateTime(prev.year, prev.month, prev.day + 1);
+      run = d == next ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = d;
+    }
+    return best > streak ? best : streak;
+  }
+
+  /// Target rentetan berikutnya.
+  int get streakGoal => const [
+    3,
+    7,
+    14,
+    30,
+    60,
+    100,
+    200,
+    365,
+  ].firstWhere((g) => g > streak, orElse: () => (streak ~/ 365 + 1) * 365);
+
+  /// Hitung ulang rentetan hari aktif. Hari ini yang belum terisi tidak
+  /// memutus rentetan; satu hari penuh tanpa catatan membuatnya kembali ke 0.
+  int recalculateStreak() {
+    final today = todayKey;
+    final fresh = _pillarsFromRecords();
+    activeDays.remove(today);
+    fresh.forEach((d, p) => (activeDays[d] ??= {}).addAll(p));
+    // Tanggal di depan (jam HP pernah salah) tidak ikut dihitung.
+    activeDays.removeWhere((d, _) => d.compareTo(today) > 0);
+
+    final now = DateTime.now();
+    var back = activeDays.containsKey(today) ? 0 : 1;
+    var count = 0;
+    while (activeDays.containsKey(
+      _dKey(DateTime(now.year, now.month, now.day - back)),
+    )) {
+      count++;
+      back++;
+    }
+    if (count != streak) {
+      streak = count;
       notifyListeners();
       unawaited(save());
     }
@@ -1423,6 +1466,7 @@ class AppState extends ChangeNotifier {
       if (dateOf(task).compareTo(t) >= 0) continue;
       _spawnNextOccurrence(task);
     }
+    recalculateStreak(); // kemarin kosong = rentetan kembali ke 0
     // Pergantian hari = perubahan penting: tulis langsung (tanpa timer
     // debounce) supaya tidak ada sisa timer & data langsung aman.
     unawaited(flushNow());
@@ -1467,7 +1511,8 @@ class AppState extends ChangeNotifier {
     customMeals.clear();
     piano.clear();
     xp = 0;
-    streak = 1;
+    streak = 0;
+    activeDays = {};
     budget = 750000;
     income = 900000;
     bumbuStock = false;
@@ -1591,6 +1636,7 @@ class AppState extends ChangeNotifier {
     }
     try {
       await _applyJson(jsonDecode(raw) as Map<String, dynamic>);
+      recalculateStreak();
     } catch (e, s) {
       // JANGAN telan diam-diam: simpan salinan rusak, coba `sv_v1_bak`,
       // lalu beri tahu pengguna lewat dialog.
@@ -1667,6 +1713,7 @@ class AppState extends ChangeNotifier {
     berasTxnId = -1;
     xp = 0;
     streak = 0;
+    activeDays = {};
     xpDay = '';
     weightKg = 62.0;
     heightCm = 170.0;
@@ -1805,8 +1852,13 @@ class AppState extends ChangeNotifier {
         .map((e) => StudySession.fromJson(e as Map<String, dynamic>))
         .where((s) => s.minutes > 0 && s.date.isNotEmpty)
         .toList();
-    xp = j['xp'] as int? ?? 150;
-    streak = j['streak'] as int? ?? 7;
+    xp = j['xp'] as int? ?? 0;
+    streak = j['streak'] as int? ?? 0;
+    activeDays = {
+      for (final e in (j['activeDays'] as Map? ?? const {}).entries)
+        if (DateTime.tryParse('${e.key}') != null)
+          '${e.key}': {for (final p in e.value as List) '$p'},
+    };
     txns = (j['txns'] as List? ?? [])
         .map((e) => Txn.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -1937,6 +1989,7 @@ class AppState extends ChangeNotifier {
     'studySessions': studySessions.map((s) => s.toJson()).toList(),
     'xp': xp,
     'streak': streak,
+    'activeDays': activeDays.map((k, v) => MapEntry(k, v.toList())),
   };
 
   /// Simpan dengan **debounce 300 ms**. Aman dipanggil berulang tanpa
@@ -2458,6 +2511,7 @@ class AppState extends ChangeNotifier {
       0,
       Txn(id, hari ?? _defaultDay, ket, jml, kat, bln: bln ?? selKey),
     );
+    recalculateStreak();
     await flushNow(); // transaksi keuangan: tulis segera, jangan ditunda
     return id;
   }
@@ -2845,6 +2899,7 @@ class AppState extends ChangeNotifier {
       if (t.repeat.isNotEmpty) _spawnNextOccurrence(t);
       await save();
     }
+    recalculateStreak();
     _syncNotif(todos[i]);
   }
 

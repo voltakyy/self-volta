@@ -10,7 +10,10 @@
 - **Nada sholat**: lonceng di kartu sholat membuka dua pilihan, *Waktu sholat* dan
   *10 menit sebelum*. Keduanya bisa dimatikan, diganti nada bawaan, atau memakai
   file audio sendiri. Adzan bawaan tidak tersedia untuk *10 menit sebelum*.
-- **Pilar Harian** baru; air minum dicatat lewat pop-up.
+- **Pilar Harian** baru: wajik beda ukuran dengan garis tepi sebagai progres, dan
+  uang berbentuk karcis. Air minum dicatat lewat pop-up.
+- **Hari beruntun**: rantai tujuh hari di Beranda, ketuk untuk kalender empat
+  minggu, syarat hari terhitung, dan sumber XP.
 - **Latihan**: sesi hari ini di depan, rencana seminggu, contoh gerakan bergerak,
   mode sesi layar penuh dengan jeda otomatis.
 - **Choice Plan**: mulai dari kelompok otot, urutkan gerakan, sesuaikan ke durasi.
@@ -20,6 +23,9 @@
 
 ## Logika yang diperbaiki
 
+- Hari beruntun dihitung dari catatan nyata. Sebelumnya mulai dari angka 7 dan
+  tidak pernah kembali ke 0, jadi angka lama bisa berubah setelah update.
+- Fokus 50 menit kini memberi 25 XP, sekali sehari.
 - Pengingat H-10 tidak lagi memakai suara adzan.
 - Progres latihan mingguan tidak lagi hilang setiap tengah malam.
 - Jatah harian dikunci sejak awal hari dan sama di Beranda dan Uang.

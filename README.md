@@ -39,7 +39,7 @@ Rincian: [docs/rilis-1.5.0.md](docs/rilis-1.5.0.md)
 16. [Sistem Alarm & Notifikasi: Background Scheduler Offline](#16-sistem-alarm--notifikasi-background-scheduler-offline)
 17. [Integritas Data: Fail-Safe Recovery & Cadangan sv_v1_bak](#17-integritas-data-fail-safe-recovery--cadangan-sv_v1_bak)
 18. [Desain Visual Editorial: Tipografi Manrope & Bento Surface](#18-desain-visual-editorial-tipografi-manrope--bento-surface)
-19. [Standar Pengujian: 410 Tes Otomatis & Audit Responsif](#19-standar-pengujian-410-tes-otomatis--audit-responsif)
+19. [Standar Pengujian: 418 Tes Otomatis & Audit Responsif](#19-standar-pengujian-418-tes-otomatis--audit-responsif)
 20. [Panduan Instalasi, Build APK, & Kontribusi](#20-panduan-instalasi-build-apk--kontribusi)
 
 ---
@@ -363,7 +363,7 @@ Desain antarmuka SELF VOLTA dirancang dengan standar editorial profesional, meno
 
 ---
 
-## 19. Standar Pengujian: 410 Tes Otomatis & Audit Responsif
+## 19. Standar Pengujian: 418 Tes Otomatis & Audit Responsif
 
 Kualitas perangkat lunak dijamin melalui rangkaian pengujian komprehensif pada folder [test/](file:///C:/Users/Asus/self_volta/test/):
 
@@ -380,7 +380,7 @@ Test Files Suite:
 ```
 
 ### Metrik Pengujian:
-- **Total Pengujian**: **410 tes aktif**, 100% lulus (*Zero Test Failure*).
+- **Total Pengujian**: **418 tes aktif**, 100% lulus (*Zero Test Failure*).
 - **Audit Tanpa Overflow**: Memastikan nol *RenderFlex overflow* bahkan di layar ponsel entry-level 320px dengan pembesaran teks sistem hingga 200%.
 - **Analisis Statis**: `flutter analyze` menghasilkan `No issues found!`.
 

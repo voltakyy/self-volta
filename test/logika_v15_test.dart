@@ -178,4 +178,66 @@ void main() {
     expect(st.avatar, img);
     await st.setAvatar(null);
   });
+
+  group('Rentetan hari aktif', () {
+    String key(int ago) {
+      final n = DateTime.now();
+      final d = DateTime(n.year, n.month, n.day - ago);
+      return d.toIso8601String().substring(0, 10);
+    }
+
+    void reset(List<int> ago) {
+      st.todos = [];
+      st.eatenM.clear();
+      st.studySessions = [];
+      st.activities = [];
+      st.workoutDone.clear();
+      st.activeDays = {};
+      st.xpClaimed.clear();
+      st.routineMarks = [
+        for (final a in ago) RoutineMark(date: key(a), taskId: 0, title: 'x'),
+      ];
+      st.recalculateStreak();
+    }
+
+    test('hari ini kosong tidak memutus, kemarin kosong memutus', () {
+      reset([1, 2, 3]);
+      expect(st.streak, 3);
+      expect(st.activeToday, isFalse);
+      reset([2, 3, 4]);
+      expect(st.streak, 0);
+      expect(st.bestStreak, 3);
+    });
+
+    test('semua pilar terhitung, termasuk uang dan fokus', () async {
+      reset([1]);
+      await st.addTxn('Makan', 10000);
+      expect(st.pillarsOn(key(0)), {'uang'});
+      expect(st.streak, 2);
+      final xp = st.xp;
+      await st.logStudy(1, 50);
+      await st.logStudy(1, 50);
+      expect(st.pillarsOn(key(0)), {'uang', 'fokus'});
+      expect(st.xp, xp + 25, reason: 'XP fokus sekali sehari');
+    });
+
+    test('membatalkan centang hari ini membatalkan harinya', () async {
+      reset([1]);
+      st.todos = [const SvTask(id: 5, title: 'a', cat: 'Umum')];
+      await st.toggleTodo(5);
+      expect(st.streak, 2);
+      await st.toggleTodo(5);
+      expect(st.streak, 1);
+    });
+
+    test('menghapus tugas lama tidak memutus rentetan', () {
+      reset([]);
+      st.todos = [
+        SvTask(id: 6, title: 'b', cat: 'Umum', done: true, doneAt: key(1)),
+      ];
+      st.recalculateStreak();
+      st.todos = [];
+      expect(st.recalculateStreak(), 1);
+    });
+  });
 }

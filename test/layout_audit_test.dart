@@ -398,8 +398,7 @@ void main() {
     expect(problems, isEmpty, reason: problems.join('\n'));
     expect(find.text('Rutinitas bulan ini'), findsOneWidget);
     // Yang tampil hanya tugas terdekat; sisanya cukup dibuka di Jadwal.
-    expect(find.text('2 dari 6 selesai').evaluate().isEmpty, isTrue);
-    expect(find.text('1 dari 6 selesai'), findsOneWidget);
+    expect(find.byKey(const Key('pilar-jadwal')), findsOneWidget);
     expect(find.text('Bayar kos bulan ini'), findsNothing);
   });
 
@@ -423,7 +422,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     final air = find.text('Makan teratur');
-    final slot = find.text('Tambah tugas');
+    final slot = find.byKey(const Key('pilar-tambah'));
     final beforeAir = tester.getRect(air);
     final beforeSlot = tester.getRect(slot);
 
@@ -469,7 +468,7 @@ void main() {
       scale: 1.0,
       onNavigate: (page) => nav = page,
     );
-    await tester.tap(find.text('Jadwal').first);
+    await tester.tap(find.byKey(const Key('pilar-jadwal')));
     await tester.pump(const Duration(milliseconds: 60));
     expect(nav, 'jadwal');
     await tester.tap(find.text('Semua resep'));
@@ -485,7 +484,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
-    await tester.tap(find.text('Tambah tugas'));
+    await tester.tap(find.byKey(const Key('pilar-tambah')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
