@@ -1,0 +1,39 @@
+# Rilis 1.5.0+44: Desain ulang, dua nada sholat, dan perbaikan logika
+
+| Item | Nilai |
+| --- | --- |
+| versionName / versionCode | `1.5.0` / `44` |
+| Jenis rilis | **Shorebird RELEASE baru** (kode Kotlin berubah), bukan patch |
+
+## Baru
+
+- **Nada sholat**: lonceng di kartu sholat membuka dua pilihan, *Waktu sholat* dan
+  *10 menit sebelum*. Keduanya bisa dimatikan, diganti nada bawaan, atau memakai
+  file audio sendiri. Adzan bawaan tidak tersedia untuk *10 menit sebelum*.
+- **Pilar Harian** baru; air minum dicatat lewat pop-up.
+- **Latihan**: sesi hari ini di depan, rencana seminggu, contoh gerakan bergerak,
+  mode sesi layar penuh dengan jeda otomatis.
+- **Choice Plan**: mulai dari kelompok otot, urutkan gerakan, sesuaikan ke durasi.
+- **Jadwal Harian**: gabungan To-Do dan Jadwal.
+- **Uang**: grafik harian, kalender, kategori, kalkulator, ubah catatan, urungkan hapus.
+- **Profil**: foto dari galeri, halaman Kesehatan dan Capaian terpisah.
+
+## Logika yang diperbaiki
+
+- Pengingat H-10 tidak lagi memakai suara adzan.
+- Progres latihan mingguan tidak lagi hilang setiap tengah malam.
+- Jatah harian dikunci sejak awal hari dan sama di Beranda dan Uang.
+- Setoran tabungan piano dihitung sebagai tabungan, bukan belanja. Setoran lama
+  ikut dipindahkan, jadi angka belanja bulan lalu bisa turun.
+- Menghapus setoran ikut menghapus catatan uangnya, dan sebaliknya.
+- Target kalori, protein, dan air memakai satu sumber di semua halaman.
+- Paket menu Beranda dan Makan kini sama (Senin A sampai Minggu G).
+
+## Dihapus
+
+- Halaman Air dan siklus galon. Data asupan air harian tetap tersimpan.
+
+## Belum diuji di HP
+
+Bunyi notifikasi saat HP terkunci, file audio sendiri, dan izin alarm perlu
+dicoba di perangkat sebelum dirilis.
