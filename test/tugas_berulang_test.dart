@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:self_volta/pages/profile/capaian_page.dart';
 import 'package:self_volta/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,5 +72,15 @@ void main() {
     const t = SvTask(id: 1, title: 'Kos', repeat: 'bulanan', monthDay: 31);
     expect(SvTask.fromJson(t.toJson()).monthDay, 31);
     expect(SvTask.fromJson({'id': 1, 't': 'Lama'}).monthDay, 0);
+  });
+
+  test('G. lencana rentetan tetap dimiliki walau rentetan putus', () {
+    st.activeDays.clear();
+    for (var i = 20; i > 12; i--) {
+      st.activeDays[_k(DateTime(now.year, now.month, now.day - i))] = {'uang'};
+    }
+    st.streak = 0;
+    final b = achievementsOf(st);
+    expect(b.firstWhere((x) => x.title == 'Seminggu penuh').done, isTrue);
   });
 }

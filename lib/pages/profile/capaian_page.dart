@@ -41,8 +41,8 @@ List<Badge2> achievementsOf(AppState st) {
     progress: '${now.clamp(0, goal)} dari $goal $unit',
   );
   return [
-    b(Icons.flag_rounded, 'Tiga hari pertama', 'Aktif 3 hari beruntun', st.streak, 3, 'hari'),
-    b(Icons.local_fire_department_rounded, 'Seminggu penuh', 'Aktif 7 hari beruntun', st.streak, 7, 'hari'),
+    b(Icons.flag_rounded, 'Tiga hari pertama', 'Aktif 3 hari beruntun', st.bestStreak, 3, 'hari'),
+    b(Icons.local_fire_department_rounded, 'Seminggu penuh', 'Aktif 7 hari beruntun', st.bestStreak, 7, 'hari'),
     b(Icons.fitness_center_rounded, 'Rajin latihan', 'Selesaikan 10 sesi latihan', sesi, 10, 'sesi'),
     b(Icons.soup_kitchen_rounded, 'Makan teratur', 'Catat makan teratur 7 hari', days('pola_'), 7, 'hari'),
     b(Icons.water_drop_rounded, 'Cukup minum', 'Capai target air 7 hari', days('water_'), 7, 'hari'),
