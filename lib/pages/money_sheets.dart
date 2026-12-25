@@ -28,11 +28,18 @@ Future<void> showMoneyEntry(
   MoneyKind kind = MoneyKind.keluar,
   DateTime? date,
   Txn? edit,
+  int amount = 0,
 }) {
   iosTapBuzz();
   return showSvSheet<void>(
     context,
-    (_) => _MoneyEntry(kind: kind, date: date, edit: edit, host: context),
+    (_) => _MoneyEntry(
+      kind: kind,
+      date: date,
+      edit: edit,
+      amount: amount,
+      host: context,
+    ),
   );
 }
 
@@ -59,12 +66,14 @@ class _MoneyEntry extends StatefulWidget {
   final MoneyKind kind;
   final DateTime? date;
   final Txn? edit;
+  final int amount;
   final BuildContext host;
   const _MoneyEntry({
     required this.kind,
     required this.host,
     this.date,
     this.edit,
+    this.amount = 0,
   });
 
   @override
@@ -89,6 +98,11 @@ class _MoneyEntryState extends State<_MoneyEntry> {
       _kind = widget.kind;
       _cat = 'makan';
       _date = widget.date ?? DateTime(now.year, now.month, now.day);
+      if (widget.amount > 0) {
+        _amount.text = ThousandsSeparatorInputFormatter.format(
+          '${widget.amount}',
+        );
+      }
     } else {
       _kind = e.isIncome
           ? MoneyKind.masuk

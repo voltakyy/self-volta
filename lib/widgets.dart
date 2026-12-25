@@ -46,68 +46,6 @@ class AppIcon extends StatelessWidget {
   }
 }
 
-/// Logo SELF VOLTA bergaya "Kinetic Volt": squircle gelap premium dengan
-/// huruf V miring bergradien cyan→amber dan glow tipis. Dipakai di AppBar,
-/// drawer, dan profil — satu glow per elemen.
-class VLogo extends StatelessWidget {
-  final double size;
-  final double fontSize;
-  const VLogo({super.key, this.size = 26, this.fontSize = 15});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(math.min(14, size * .42)),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-        ),
-        border: Border.all(color: const Color(0x3338BDF8)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF38BDF8).withValues(alpha: .30),
-            blurRadius: size * .52,
-            spreadRadius: size * .03,
-          ),
-          BoxShadow(
-            color: const Color(0xFFF59E0B).withValues(alpha: .16),
-            blurRadius: size * .34,
-            offset: Offset(0, size * .10),
-          ),
-        ],
-      ),
-      child: ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF38BDF8), Color(0xFF22D3EE), Color(0xFFF59E0B)],
-          stops: [0, .42, 1],
-        ).createShader(rect),
-        child: Transform.translate(
-          offset: Offset(0, -size * .015),
-          child: Text(
-            'V',
-            style: TextStyle(
-              fontFamily: 'Manrope',
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              fontSize: fontSize,
-              height: 1.0,
-              letterSpacing: -1.2,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Pembungkus tap "menonjol" (StarChart: animate interactive moments).
 /// Ditekan → mengecil ke 0.94; dilepas → memantul balik melewati 1.0
 /// (elastic) lalu settle. Satu-satunya sumber onTap adalah InkWell di dalam

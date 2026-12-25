@@ -16,7 +16,7 @@ import '../../widgets.dart';
 import '../../workout/move_figure.dart';
 import '../../workout/workout_data.dart';
 import '../money_sheets.dart';
-import '../todo_page.dart';
+import '../task_editor.dart';
 import 'water_sheet.dart';
 
 class PilarHarian extends StatelessWidget {

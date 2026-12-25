@@ -290,7 +290,7 @@ final List<WorkoutPlan> kFocusPlans = [
     PlanItem.of('pushup_slow'),
     PlanItem.of('wide', reps: 12),
   ]),
-  WorkoutPlan(id: 'fokus_pull', title: 'Punggung & bahu', focus: 'Sayap, bisep, bahu', art: 'pullwide', items: [
+  WorkoutPlan(id: 'fokus_pull', title: 'Punggung', focus: 'Sayap, bisep, bahu', art: 'pullwide', items: [
     PlanItem.of('pull_close', sets: 5),
     PlanItem.of('pike', reps: 8),
     PlanItem.of('prone'),

@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 
 // tidak ada tulisan update); user tidak perlu melihatnya.
 
-const APP_VERSION = '1.4.1+40';
+const APP_VERSION = '1.5.0';
 
 class Pola {
   final String k;

@@ -19,7 +19,7 @@ import 'package:self_volta/pages/panduan_page.dart';
 import 'package:self_volta/pages/planning_page.dart';
 import 'package:self_volta/pages/profile_page.dart';
 import 'package:self_volta/pages/tips_page.dart';
-import 'package:self_volta/pages/todo_page.dart';
+import 'package:self_volta/pages/task_editor.dart';
 import 'package:self_volta/pages/workout_page.dart';
 import 'package:self_volta/pages/study_page.dart';
 

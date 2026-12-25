@@ -1448,6 +1448,7 @@ class AppState extends ChangeNotifier {
 
   /// Reset total semua data aplikasi kembali ke awal (Fresh Program Start)
   Future<void> resetAllData() async {
+    await setAvatar(null);
     // Data saat ini disalin dulu ke `sv_v1_bak` (aturan 1.1) supaya reset
     // yang tidak disengaja masih punya cadangan.
     await flushNow();
@@ -2007,7 +2008,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// JSON lengkap untuk diekspor ke file (format sama dengan `sv_v1`).
-  String exportJson() => const JsonEncoder.withIndent('  ').convert(toJson());
+  String exportJson() => const JsonEncoder.withIndent('  ').convert({
+    ...toJson(),
+    if (avatar != null) 'avatar': base64Encode(avatar!),
+  });
 
   /// Impor data hasil ekspor. Data LAMA dicadangkan ke `sv_v1_bak`
   /// sebelum ditimpa. Melempar error bila JSON tidak bisa diterapkan.
@@ -2031,6 +2035,12 @@ class AppState extends ChangeNotifier {
       await _applyJson(snapshot);
       await flushNow(); // tulis ulang data lama ke disk
       rethrow;
+    }
+    final photo = j['avatar'];
+    if (photo is String && photo.isNotEmpty) {
+      try {
+        await setAvatar(base64Decode(photo));
+      } catch (_) {} // foto rusak tidak menggagalkan impor data
     }
     // 3) Tulis hasil impor. `sv_v1_bak` tetap = data sebelum impor.
     await flushNow();
@@ -2497,6 +2507,16 @@ class AppState extends ChangeNotifier {
       bumbuBeras = false;
     }
     await flushNow();
+  }
+
+  /// Hapus catatan satu bulan saja (termasuk setoran piano pasangannya).
+  Future<void> clearMonth(String bln) async {
+    for (final id in [
+      for (final t in txns)
+        if (t.bln == bln) t.id,
+    ]) {
+      await delTxn(id);
+    }
   }
 
   Future<void> clearTxns() async {

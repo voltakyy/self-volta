@@ -9,7 +9,7 @@ import 'package:self_volta/services/todo_notifications.dart';
 import 'package:self_volta/store.dart';
 import 'package:self_volta/theme.dart';
 import 'package:self_volta/pages/study_page.dart';
-import 'package:self_volta/pages/todo_page.dart';
+import 'package:self_volta/pages/task_editor.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

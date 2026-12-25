@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../store.dart';
 import '../widgets.dart';
-import 'todo_page.dart';
+import 'task_editor.dart';
 import '../theme.dart';
 
 class StudyPage extends StatefulWidget {

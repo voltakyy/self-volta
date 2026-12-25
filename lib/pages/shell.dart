@@ -8,9 +8,10 @@ import '../services/backup_service.dart';
 import '../services/todo_notifications.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 import '../widgets.dart';
 import '../widgets/permission_onboarding_sheet.dart';
-import 'air_page.dart';
+import '../widgets/sv_avatar.dart';
 import 'booster_page.dart';
 import 'buat_page.dart';
 import 'home_page.dart';
@@ -26,7 +27,6 @@ import 'tips_page.dart';
 import 'workout_page.dart';
 import 'choice_plan_page.dart';
 import 'panduan_page.dart';
-import 'todo_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -352,17 +352,31 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
-  void _set(String p, {bool addToHistory = true}) {
+  /// Halaman yang sudah dilebur ke halaman lain (tautan & riwayat lama).
+  static String _resolve(String p) => switch (p) {
+    'todo' => 'jadwal',
+    'air' => 'home',
+    _ => p,
+  };
+
+  void _set(String target, {bool addToHistory = true}) {
+    final p = _resolve(target);
     if (_page == p) return;
     if (addToHistory) {
       _history.add(_page);
       if (_history.length > 25) _history.removeAt(0);
     }
-    const map = ['workout', 'planning', 'home', 'keuangan', 'profile'];
-    final i = map.indexOf(p);
+    // Halaman turunan menyorot tab induknya di bilah bawah.
+    final i = switch (p) {
+      'workout' || 'choice_plan' => 0,
+      'planning' || 'booster' || 'tips' || 'minggu1' || 'minggu2' || 'buat' => 1,
+      'home' || 'jadwal' || 'study' => 2,
+      'keuangan' || 'ingin' => 3,
+      _ => 4,
+    };
     setState(() {
       _page = p;
-      if (i != -1) _lastNav = i;
+      _lastNav = i;
       _triggerFirstVisitSkeleton(p);
     });
   }
@@ -426,12 +440,10 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     // Beranda, To-Do, dan Study memakai kanvas kertas hangat; app bar ikut
     // kanvas itu agar tidak ada sambungan dua nada abu-krem di bagian atas.
     final isPaperPage =
         _page == 'home' ||
-        _page == 'todo' ||
         _page == 'jadwal' ||
         _page == 'study';
 
@@ -494,7 +506,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
         ),
-        drawer: _drawer(theme),
+        drawer: _drawer(),
         body: Stack(
           children: [
             _buildBody(),
@@ -549,189 +561,128 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _drawer(ThemeData theme) {
-    Widget group(String label, List<(String, String, IconData, String)> items) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 16, 8),
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: CustomColors.textSecondary,
-              ),
-            ),
-          ),
-          ...[
-            for (final (k, title, icon, sub) in items)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 2,
-                ),
-                child: ListTile(
-                  leading: Icon(
-                    icon,
-                    color: _page == k ? Star.star : Star.faint,
-                  ),
-                  title: Text(
-                    title,
-                    style: TextStyle(
-                      color: _page == k ? Star.ink : Star.mut,
-                      fontWeight: _page == k
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      fontSize: 14,
-                    ),
-                  ),
-                  subtitle: Text(
-                    sub,
-                    style: const TextStyle(color: Star.faint, fontSize: 12),
-                  ),
-                  dense: true,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  tileColor: _page == k
-                      ? CustomColors.bgGrey
-                      : Colors.transparent,
-                  selected: _page == k,
-                  onTap: () {
-                    _set(k);
-                    _scaffoldKey.currentState?.closeDrawer();
-                  },
-                ),
-              ),
-          ],
-        ],
-      );
+  Widget _drawer() {
+    const groups = <(String, List<(String, String, IconData)>)>[
+      ('Sehari-hari', [
+        ('home', 'Beranda', Icons.home_rounded),
+        ('jadwal', 'Jadwal Harian', Icons.event_note_rounded),
+        ('study', 'Fokus belajar', Icons.school_rounded),
+      ]),
+      ('Tubuh', [
+        ('workout', 'Latihan', Icons.fitness_center_rounded),
+        ('choice_plan', 'Choice Plan', Icons.tune_rounded),
+      ]),
+      ('Makan', [
+        ('planning', 'Jadwal makan & resep', Icons.soup_kitchen_rounded),
+        ('buat', 'Racik menu sendiri', Icons.add_circle_outline_rounded),
+        ('booster', 'Booster berat badan', Icons.bolt_rounded),
+        ('tips', 'Tips masak cepat', Icons.timer_outlined),
+      ]),
+      ('Uang', [
+        ('keuangan', 'Uang', Icons.savings_rounded),
+        ('ingin', 'Tabungan piano', Icons.piano_rounded),
+      ]),
+      ('Bantuan', [
+        ('panduan', 'Panduan', Icons.menu_book_rounded),
+      ]),
+    ];
+    void go(String k) {
+      iosTapBuzz();
+      _scaffoldKey.currentState?.closeDrawer();
+      _set(k);
     }
 
     return Drawer(
       backgroundColor: Star.surface,
       child: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
+        child: ListenableBuilder(
+          listenable: AppState.I,
+          builder: (context, _) => ListView(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => go('profile'),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
                   child: Row(
                     children: [
-                      VLogo(size: 42, fontSize: 24),
-                      SizedBox(width: 12),
-                      Text(
-                        'SELF VOLTA',
-                        style: TextStyle(
-                          color: Star.ink,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
-                          letterSpacing: 1.2,
+                      const SvAvatar(size: 52),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppState.I.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: sv(17, w: FontWeight.w800, ls: -.3),
+                            ),
+                            Text(
+                              'Lihat profil',
+                              style: sv(13, c: Star.mut),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                group('Utama', const [
-                  ('home', 'Beranda', Icons.home_rounded, 'Dashboard harian'),
-                  (
-                    'todo',
-                    'To-Do Harian',
-                    Icons.checklist_rounded,
-                    'Tugas, pengingat & bonus XP',
-                  ),
-                  (
-                    'jadwal',
-                    'Jadwal Harian',
-                    Icons.calendar_view_day_rounded,
-                    'Baca timeline tugas hari ini',
-                  ),
-                  (
-                    'study',
-                    'Study & Fokus',
-                    Icons.school_rounded,
-                    'Timer fokus & target belajar',
-                  ),
-                ]),
-                group('Workout', const [
-                  (
-                    'workout',
-                    'Latihan Utama',
-                    Icons.fitness_center_rounded,
-                    '3x seminggu • Program terstruktur',
-                  ),
-                  (
-                    'choice_plan',
-                    'Choice Plan',
-                    Icons.tune_rounded,
-                    'Kustom gerakan, reps & rest timer',
-                  ),
-                ]),
-                group('Pola Makan & Nutrisi', const [
-                  (
-                    'planning',
-                    'Jadwal Makan & Resep',
-                    Icons.soup_kitchen_rounded,
-                    'Menu 4 waktu & 7 paket hemat',
-                  ),
-                  (
-                    'booster',
-                    'Booster BB',
-                    Icons.bolt_rounded,
-                    'Nutrisi ekstra pasca-latihan',
-                  ),
-                  (
-                    'tips',
-                    'Tips Masak Cepat',
-                    Icons.restaurant_menu_rounded,
-                    'Masak hemat 15 menit',
-                  ),
-                  (
-                    'air',
-                    'Air Galon',
-                    Icons.water_drop_rounded,
-                    'Target 8–10 gelas/hari',
-                  ),
-                ]),
-                group('Keuangan', const [
-                  (
-                    'keuangan',
-                    'Keuangan',
-                    Icons.savings_rounded,
-                    'Kalkulator & catat',
-                  ),
-                  ('ingin', 'Piano', Icons.piano_rounded, 'Target Rp1,5 jt'),
-                ]),
-                group('Kombinasi', const [
-                  (
-                    'buat',
-                    'Buat Baru',
-                    Icons.add_circle_rounded,
-                    'Halaman kombinasi',
-                  ),
-                ]),
-                const SizedBox(height: 16),
+              ),
+              for (final (label, items) in groups) ...[
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
                   child: Text(
-                    'Data tersimpan lokal otomatis di perangkatmu.\nSELF VOLTA v$APP_VERSION',
-                    style: const TextStyle(
-                      color: Star.faint,
-                      fontSize: 12,
-                      height: 1.65,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    textAlign: TextAlign.center,
+                    label,
+                    style: sv(13, w: FontWeight.w700, c: Star.mut),
                   ),
                 ),
+                for (final (k, title, icon) in items)
+                  Material(
+                    color: _page == k ? Star.sunken : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => go(k),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              icon,
+                              size: 21,
+                              color: _page == k ? Star.star : Star.mut,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: sv(
+                                  15,
+                                  w: _page == k
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 20, 12, 0),
+                child: Text(
+                  'SELF VOLTA $APP_VERSION. Semua data tersimpan di HP ini.',
+                  style: sv(12, c: Star.faint, h: 1.5),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -758,8 +709,6 @@ class _HomeShellState extends State<HomeShell> {
     switch (p) {
       case 'home':
         return HomePage(onNavigate: _set);
-      case 'todo':
-        return TodoPage(onNavigate: _set);
       case 'jadwal':
         return JadwalPage(onNavigate: _set);
       case 'study':
@@ -773,7 +722,7 @@ class _HomeShellState extends State<HomeShell> {
       case 'planning':
         return PlanningPage(onGo: _set);
       case 'keuangan':
-        return const KeuanganPage();
+        return KeuanganPage(onNavigate: _set);
       case 'profile':
         return ProfilePage(onNavigate: _set);
       case 'booster':
@@ -784,8 +733,6 @@ class _HomeShellState extends State<HomeShell> {
         return MingguPage(m1: false, onGo: _set);
       case 'tips':
         return const TipsPage();
-      case 'air':
-        return const AirPage();
       case 'ingin':
         return const InginPage();
       case 'buat':
