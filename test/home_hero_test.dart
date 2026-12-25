@@ -67,13 +67,15 @@ void main() {
             // 2×2 → sholat 4×2.
             await tester.tap(find.byKey(const Key('hero-prayer-mode')));
             await tester.pumpAndSettle();
-            expect(find.text('Subuh'), findsOneWidget);
+            expect(find.text('Subuh'), findsWidgets);
             expect(find.textContaining('Imsak'), findsOneWidget);
 
             // 4×2 → 2×2.
             await tester.tap(find.byKey(const Key('hero-prayer-mode')));
             await tester.pumpAndSettle();
-            expect(find.text('Subuh'), findsNothing);
+            // Bukan 'Subuh': setelah Isya, nama itu memang tampil di mode
+            // ringkas sebagai jadwal berikutnya.
+            expect(find.textContaining('Imsak'), findsNothing);
 
             // Swipe kiri → cuaca 4×2.
             await tester.drag(

@@ -97,16 +97,31 @@ class _JadwalPageState extends State<JadwalPage> {
     );
   }
 
-  void _delete(SvTask t) {
+  Future<void> _delete(SvTask t) async {
     final st = AppState.I;
     final i = st.todos.indexWhere((x) => x.id == t.id);
-    st.deleteTodo(t.id);
+    var next = 0;
+    if (t.repeat.isNotEmpty && !t.done) {
+      final pick = await askRepeatScope(context, t.title, delete: true);
+      if (pick == null) return;
+      if (pick == 'ini') {
+        next = await st.skipTodo(t.id);
+      } else {
+        unawaited(st.deleteTodo(t.id));
+      }
+    } else {
+      unawaited(st.deleteTodo(t.id));
+    }
+    if (!mounted) return;
     svToast(
       context,
       '${t.title} dihapus',
       action: SnackBarAction(
         label: 'Urungkan',
-        onPressed: () => st.restoreTodo(math.max(0, i), t),
+        onPressed: () {
+          if (next != 0) unawaited(st.deleteTodo(next));
+          st.restoreTodo(math.max(0, i), t);
+        },
       ),
     );
   }
@@ -705,7 +720,8 @@ class _TaskRow extends StatelessWidget {
   final SvTask task;
   final bool last, lead;
   final double inset;
-  final VoidCallback onOpen, onToggle, onDelete;
+  final VoidCallback onOpen, onToggle;
+  final Future<void> Function() onDelete;
   const _TaskRow({
     required this.task,
     required this.last,
@@ -826,7 +842,12 @@ class _TaskRow extends StatelessWidget {
         ),
         child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
-      onDismissed: (_) => onDelete(),
+      // Baris kembali ke tempatnya bila pilihan dibatalkan; bila jadi
+      // dihapus, daftar yang membuangnya.
+      confirmDismiss: (_) async {
+        await onDelete();
+        return false;
+      },
       child: Material(
         key: Key('jadwal-task-${t.id}'),
         color: inset == 16 ? Colors.transparent : Star.surface,

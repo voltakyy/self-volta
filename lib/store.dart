@@ -303,6 +303,10 @@ class SvTask {
 
   /// Kelompok tugas hasil pengulangan. 0 = belum terhubung ke seri.
   final int seriesId;
+
+  /// Tanggal asli tugas bulanan (1..31). Bulan pendek memakai hari terakhir,
+  /// lalu bulan berikutnya kembali ke tanggal ini. 0 = ikut tanggal tugas.
+  final int monthDay;
   final String doneAt;
   final int xp;
 
@@ -321,6 +325,7 @@ class SvTask {
     this.alarm = false,
     this.routine = false,
     this.seriesId = 0,
+    this.monthDay = 0,
     this.doneAt = '',
     this.xp = 10,
   });
@@ -340,6 +345,7 @@ class SvTask {
     bool? alarm,
     bool? routine,
     int? seriesId,
+    int? monthDay,
     String? doneAt,
     int? xp,
   }) => SvTask(
@@ -357,6 +363,7 @@ class SvTask {
     alarm: alarm ?? this.alarm,
     routine: routine ?? this.routine,
     seriesId: seriesId ?? this.seriesId,
+    monthDay: monthDay ?? this.monthDay,
     doneAt: doneAt ?? this.doneAt,
     xp: xp ?? this.xp,
   );
@@ -376,6 +383,7 @@ class SvTask {
     'al': alarm,
     'rout': routine,
     'ser': seriesId,
+    if (monthDay > 0) 'md': monthDay,
     'ok': done,
     'okAt': doneAt,
   };
@@ -395,6 +403,7 @@ class SvTask {
     alarm: j['al'] == true,
     routine: j['rout'] == true,
     seriesId: j['ser'] as int? ?? 0,
+    monthDay: j['md'] as int? ?? 0,
     doneAt: j['okAt'] as String? ?? '',
     xp: j['x'] as int? ?? 10,
   );
@@ -2855,6 +2864,25 @@ class AppState extends ChangeNotifier {
     unawaited(TodoNotif.cancel(id));
   }
 
+  /// Lewati satu tanggal dari tugas berulang; serinya tetap jalan.
+  /// Mengembalikan id jadwal berikutnya yang dibuat (untuk Urungkan).
+  Future<int> skipTodo(int id) async {
+    final i = todos.indexWhere((t) => t.id == id);
+    if (i < 0) return 0;
+    final next = _spawnNextOccurrence(todos[i]);
+    await deleteTodo(id);
+    return next;
+  }
+
+  /// Ubah tugas berulang untuk satu tanggal saja: tanggal ini menjadi tugas
+  /// biasa, sedangkan serinya berlanjut dengan isi yang lama.
+  Future<void> updateTodoOnce(SvTask t) async {
+    final i = todos.indexWhere((x) => x.id == t.id);
+    if (i < 0) return;
+    _spawnNextOccurrence(todos[i]);
+    await updateTodo(t.copyWith(repeat: '', seriesId: 0, monthDay: 0));
+  }
+
   /// Pulihkan hasil undo hapus: kembalikan tugas ke posisi semula.
   Future<void> restoreTodo(int index, SvTask t) async {
     final i = index.clamp(0, todos.length);
@@ -2870,14 +2898,18 @@ class AppState extends ChangeNotifier {
     final t = todos[i];
     if (t.done) {
       todos[i] = t.copyWith(done: false, doneAt: '');
+      final day = t.doneAt.isEmpty ? todayKey : t.doneAt;
       routineMarks.removeWhere(
-        (m) => m.taskId == t.id && m.date == todayKey && m.title == t.title,
+        (m) => m.taskId == t.id && m.date == day && m.title == t.title,
       );
       // Batalkan juga salinan berikutnya dari seri yang sama supaya tidak
       // ada dua tugas berulang aktif setelah centang dibatalkan.
       final series = t.seriesId == 0 ? t.id : t.seriesId;
       final removed = <int>{};
       for (final x in todos) {
+        // Tugas sekali jalan yang dilepas dari serinya tidak boleh
+        // menyeret jadwal berulang asalnya.
+        if (t.repeat.isEmpty) break;
         if (x.done || x.seriesId != series) continue;
         if (dateOf(x).compareTo(dateOf(t)) <= 0) continue;
         removed.add(x.id);
@@ -2889,6 +2921,10 @@ class AppState extends ChangeNotifier {
       final src = 'todo_${t.id}_$todayKey';
       if (xpClaimed.containsKey(src)) {
         xpClaimed.remove(src);
+        removeXp(t.xp);
+      } else if (day != todayKey && t.xp > 0) {
+        // Buku besar XP dikosongkan tiap tengah malam. Tanpa ini, tugas
+        // kemarin bisa dibatalkan lalu dicentang lagi untuk XP kedua.
         removeXp(t.xp);
       }
       await save();
@@ -2971,7 +3007,7 @@ class AppState extends ChangeNotifier {
           base = base.add(const Duration(days: 7));
         }
       case 'bulanan':
-        final origDay = base.day;
+        final origDay = t.monthDay > 0 ? t.monthDay : base.day;
         var y = base.year;
         var m = base.month;
         do {
@@ -2991,9 +3027,10 @@ class AppState extends ChangeNotifier {
 
   /// Buat salinan tugas berulang untuk tanggal berikutnya. Tidak dobel:
   /// bila seri sudah punya tugas aktif pada tanggal itu, lewati.
-  void _spawnNextOccurrence(SvTask t) {
+  /// Mengembalikan id salinan baru, atau 0 bila tidak ada yang dibuat.
+  int _spawnNextOccurrence(SvTask t) {
     final next = _nextRepeatDate(t);
-    if (next == null) return;
+    if (next == null) return 0;
     final series = t.seriesId == 0 ? t.id : t.seriesId;
     final nextKey = _dKey(next);
     final exists = todos.any(
@@ -3003,7 +3040,7 @@ class AppState extends ChangeNotifier {
           dateOf(x) == nextKey &&
           x.repeat == t.repeat,
     );
-    if (exists) return;
+    if (exists) return 0;
     final id = _maxInt(todos.map((x) => x.id)) + 1;
     final copy = SvTask(
       id: id,
@@ -3019,10 +3056,16 @@ class AppState extends ChangeNotifier {
       alarm: t.alarm,
       routine: t.routine,
       seriesId: series,
+      monthDay: t.repeat == 'bulanan'
+          ? (t.monthDay > 0
+                ? t.monthDay
+                : (DateTime.tryParse(dateOf(t)) ?? next).day)
+          : 0,
       xp: t.xp,
     );
     todos.add(copy);
     _syncNotif(copy);
+    return id;
   }
 
   /// Tunda pengingat T menit dari SEKARANG (jam tugas ikut maju).

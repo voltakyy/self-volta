@@ -11,6 +11,7 @@ import '../widgets/custom_alarm_card.dart';
 import '../widgets/permission_onboarding_sheet.dart';
 import '../widgets/sv_time_picker.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 
 // ---------------------------------------------------------------------------
 // Token palet "Hari" (krem + mint, independen dari Star/*Themes).
@@ -147,6 +148,33 @@ Future<void> showTodoEditor(
     builder: (_) => _TodoEditor(existing: existing, dateKey: dateKey),
   );
 }
+
+/// Tugas berulang: berlaku untuk tanggal ini saja atau seterusnya?
+/// Mengembalikan 'ini', 'terus', atau null bila dibatalkan.
+Future<String?> askRepeatScope(
+  BuildContext context,
+  String title, {
+  bool delete = false,
+}) => showSvSheet<String>(
+  context,
+  (ctx) => SheetFrame(
+    title: delete ? 'Hapus yang mana?' : 'Simpan untuk yang mana?',
+    subtitle: '$title adalah tugas berulang.',
+    children: [
+      FilledButton(
+        key: const Key('ulang-ini'),
+        onPressed: () => Navigator.pop(ctx, 'ini'),
+        child: const Text('Tanggal ini saja'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        key: const Key('ulang-terus'),
+        onPressed: () => Navigator.pop(ctx, 'terus'),
+        child: const Text('Mulai tanggal ini seterusnya'),
+      ),
+    ],
+  ),
+);
 
 class _TodoEditor extends StatefulWidget {
   final SvTask? existing;
@@ -337,7 +365,22 @@ class _TodoEditorState extends State<_TodoEditor> {
       if (!mounted) return;
       _toast('Tugas ditambahkan.');
     } else {
-      await st.updateTodo(task);
+      var once = false;
+      if (old.repeat.isNotEmpty && !old.done) {
+        final pick = await askRepeatScope(context, old.title);
+        if (pick == null || !mounted) return;
+        once = pick == 'ini';
+      }
+      // Tanggal asli bulanan ikut berubah hanya bila tanggalnya diganti.
+      final moved = st.dateOf(task) != st.dateOf(old);
+      final next = task.copyWith(
+        monthDay: moved || task.repeat != 'bulanan' ? 0 : old.monthDay,
+      );
+      if (once) {
+        await st.updateTodoOnce(next);
+      } else {
+        await st.updateTodo(next);
+      }
       if (!mounted) return;
       _toast('Tugas diperbarui.');
     }
@@ -351,7 +394,17 @@ class _TodoEditorState extends State<_TodoEditor> {
   Future<void> _delete() async {
     final old = widget.existing;
     if (old == null) return;
-    await AppState.I.deleteTodo(old.id);
+    var once = false;
+    if (old.repeat.isNotEmpty && !old.done) {
+      final pick = await askRepeatScope(context, old.title, delete: true);
+      if (pick == null) return;
+      once = pick == 'ini';
+    }
+    if (once) {
+      await AppState.I.skipTodo(old.id);
+    } else {
+      await AppState.I.deleteTodo(old.id);
+    }
     if (!mounted) return;
     if (Navigator.of(context).canPop()) Navigator.pop(context);
   }
