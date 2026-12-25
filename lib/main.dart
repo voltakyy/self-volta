@@ -8,6 +8,7 @@ import 'pages/alarm_page.dart';
 import 'pages/shell.dart';
 import 'services/activity_recorder.dart';
 import 'services/alarm_audio.dart';
+import 'services/prayer_service.dart';
 import 'services/todo_notifications.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
     unawaited(openAlarmFromPayload(payload));
   });
   await AppState.I.load();
+  await PrayerService.instance.restoreCity();
   final now = DateTime.now();
   if (AppState.I.calYear != now.year || AppState.I.calMonth != now.month) {
     AppState.I.goToday();
@@ -42,9 +44,8 @@ Future<void> main() async {
       vibrate: AppState.I.notifVibrate,
       customUri: AppState.I.notifCustomUri,
       channelGen: AppState.I.notifChannelGen,
-      prayerSound: AppState.I.prayerNotifSound,
-      prayerCustomUri: AppState.I.prayerNotifCustomUri,
-      prayerChannelGen: AppState.I.prayerChannelGen,
+      atTime: AppState.I.prayerAtTimeTone,
+      before: AppState.I.prayerBeforeTone,
     );
     await AppState.I.resyncNotifications();
     final pendingNative = await AlarmAudio.getPendingAlarm();

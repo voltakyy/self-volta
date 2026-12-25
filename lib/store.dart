@@ -9,11 +9,20 @@ import 'data.dart';
 import 'services/activity_math.dart';
 import 'services/alarm_audio.dart';
 import 'services/todo_notifications.dart';
+import 'workout/workout_data.dart';
 
 class Txn {
   final int id, hari, jml;
   final String ket, kat, bln;
   Txn(this.id, this.hari, this.ket, this.jml, this.kat, {this.bln = ''});
+
+  bool get isIncome => kat == 'masuk';
+
+  /// Uang yang dipindah ke tabungan: mengurangi pegangan, tetapi BUKAN
+  /// belanja, jadi tidak memakan budget maupun jatah harian.
+  bool get isSaving => kat == 'tabungan';
+  bool get isExpense => !isIncome && !isSaving;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'hari': hari,
@@ -22,14 +31,154 @@ class Txn {
     'kat': kat,
     'bln': bln,
   };
-  factory Txn.fromJson(Map<String, dynamic> j) => Txn(
-    j['id'] as int,
-    j['hari'] as int? ?? 1,
-    j['ket'] as String? ?? '',
-    j['jml'] as int? ?? 0,
-    j['kat'] as String? ?? 'lain',
-    bln: j['bln'] as String? ?? '',
-  );
+
+  /// Setoran piano versi lama tercatat sebagai belanja 'lain'.
+  static const _oldSavingNotes = {
+    'Setor Tabungan Piano',
+    'Dialihkan ke tabungan piano',
+  };
+
+  factory Txn.fromJson(Map<String, dynamic> j) {
+    final ket = j['ket'] as String? ?? '';
+    final kat = j['kat'] as String? ?? 'lain';
+    return Txn(
+      j['id'] as int,
+      j['hari'] as int? ?? 1,
+      ket,
+      j['jml'] as int? ?? 0,
+      kat == 'lain' && _oldSavingNotes.contains(ket) ? 'tabungan' : kat,
+      bln: j['bln'] as String? ?? '',
+    );
+  }
+}
+
+/// Kategori belanja. Kategori bahan masak lama (protein, sayur, karbo) tetap
+/// terbaca dan dikelompokkan sebagai Makan.
+const kMoneyCats = <(String, String)>[
+  ('makan', 'Makan'),
+  ('kos', 'Kos'),
+  ('transport', 'Transport'),
+  ('belajar', 'Belajar'),
+  ('lain', 'Lainnya'),
+];
+
+String moneyCatOf(String kat) => switch (kat) {
+  'makan' || 'protein' || 'sayur' || 'karbo' || 'booster' || 'bumbu' => 'makan',
+  'kos' || 'transport' || 'belajar' || 'masuk' || 'tabungan' => kat,
+  _ => 'lain',
+};
+
+String moneyCatLabel(String kat) => switch (moneyCatOf(kat)) {
+  'makan' => 'Makan',
+  'kos' => 'Kos',
+  'transport' => 'Transport',
+  'belajar' => 'Belajar',
+  'masuk' => 'Pemasukan',
+  'tabungan' => 'Tabungan',
+  _ => 'Lainnya',
+};
+
+/// Ringkasan uang satu bulan. SATU-SATUNYA tempat menghitung sisa & jatah,
+/// dipakai Beranda dan halaman Uang supaya angkanya tidak pernah berbeda.
+class MoneyMonth {
+  final int year, month, budget, income, spent, received, saved, spentToday;
+
+  /// Tanggal acuan: hari ini untuk bulan berjalan, akhir bulan untuk bulan
+  /// lalu, 0 untuk bulan yang belum datang.
+  final int day;
+  final bool isCurrent;
+  final Map<String, int> byCategory;
+  final List<int> perDay; // indeks 0 = tanggal 1
+
+  const MoneyMonth({
+    required this.year,
+    required this.month,
+    required this.budget,
+    required this.income,
+    required this.spent,
+    required this.received,
+    required this.saved,
+    required this.spentToday,
+    required this.day,
+    required this.isCurrent,
+    required this.byCategory,
+    required this.perDay,
+  });
+
+  int get days => perDay.length;
+  int get daysLeft => (days - day + 1).clamp(1, days);
+
+  /// Budget belanja yang belum terpakai (negatif = jebol).
+  int get budgetLeft => budget - spent;
+
+  /// Uang yang masih dipegang: uang bulanan + masuk - keluar - ditabung.
+  int get onHand => income + received - spent - saved;
+
+  /// Jatah hari ini, dikunci dari sisa budget saat hari dimulai: belanja
+  /// hari ini mengurangi [leftToday], bukan menggeser jatahnya.
+  int get allowance {
+    final open = budgetLeft + spentToday;
+    return open <= 0 ? 0 : open ~/ daysLeft;
+  }
+
+  int get leftToday => allowance - spentToday;
+
+  /// Rata-rata aman per hari kalau budget dibagi rata sebulan penuh.
+  int get evenDaily => budget <= 0 ? 0 : budget ~/ days;
+
+  double get usedFrac => budget <= 0 ? 0 : spent / budget;
+  double get timeFrac => day / days;
+
+  /// Perkiraan total belanja akhir bulan bila ritmenya tetap.
+  int get projected => day <= 0 ? spent : (spent / day * days).round();
+
+  bool get over => budgetLeft < 0;
+  bool get tooFast => !over && isCurrent && usedFrac > timeFrac + .03;
+}
+
+/// Satu sesi latihan yang selesai (program, fokus, Choice Plan, peregangan).
+class WorkoutLog {
+  final int id;
+  final String date, plan, title;
+  final int sets, totalSets, seconds, kcal;
+  const WorkoutLog({
+    required this.id,
+    required this.date,
+    required this.plan,
+    required this.title,
+    required this.sets,
+    required this.totalSets,
+    required this.seconds,
+    required this.kcal,
+  });
+
+  bool get isStretch => plan.startsWith('stretch');
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'd': date,
+    'p': plan,
+    't': title,
+    's': sets,
+    'ts': totalSets,
+    'sec': seconds,
+    'k': kcal,
+  };
+
+  static WorkoutLog? fromJson(Map<String, dynamic> j) {
+    final d = j['d'] as String? ?? '';
+    if (DateTime.tryParse(d) == null) return null;
+    return WorkoutLog(
+      id: j['id'] as int? ?? 0,
+      date: d,
+      plan: j['p'] as String? ?? '',
+      title: j['t'] as String? ?? 'Latihan',
+      sets: j['s'] as int? ?? 0,
+      totalSets: j['ts'] as int? ?? 0,
+      seconds: j['sec'] as int? ?? 0,
+      kcal: j['k'] as int? ?? 0,
+    );
+  }
 }
 
 /// Catatan menu makan bebas per tanggal (opsional, boleh >3).
@@ -108,18 +257,23 @@ class CustomMeal {
 class PianoDep {
   final int id, week, amt;
   final String date;
-  PianoDep(this.id, this.week, this.amt, this.date);
+
+  /// Transaksi pasangannya di Keuangan (0 = setoran lama tanpa pasangan).
+  final int txnId;
+  PianoDep(this.id, this.week, this.amt, this.date, {this.txnId = 0});
   Map<String, dynamic> toJson() => {
     'id': id,
     'week': week,
     'amt': amt,
     'date': date,
+    if (txnId != 0) 'txn': txnId,
   };
   factory PianoDep.fromJson(Map<String, dynamic> j) => PianoDep(
     j['id'] as int,
     j['week'] as int? ?? 1,
     j['amt'] as int? ?? 0,
     j['date'] as String? ?? '',
+    txnId: j['txn'] as int? ?? 0,
   );
 }
 
@@ -446,6 +600,18 @@ class AppState extends ChangeNotifier {
 
   /// Aktivitas GPS tersimpan, terbaru di depan.
   List<GpsActivity> activities = [];
+
+  /// Riwayat sesi latihan, terbaru dulu. Tidak direset harian.
+  List<WorkoutLog> workoutLogs = [];
+
+  /// Choice Plan yang sudah diubah user, per titik mulai.
+  Map<String, List<PlanItem>> choicePlans = {};
+  String choiceFocus = 'push';
+  int choiceMinutes = 0; // 0 = tanpa target durasi
+
+  String profileName = '';
+  Uint8List? avatar;
+  String get displayName => profileName.isEmpty ? 'Volta Warrior' : profileName;
   List<Txn> txns = [];
   List<MealNote> mealNotes = [];
   List<CustomMeal> customMeals = [];
@@ -504,11 +670,16 @@ class AppState extends ChangeNotifier {
   String notifCustomUri = '';
   int notifChannelGen = 0;
 
-  // Setelan nada KHUSUS notifikasi sholat (terpisah dari To-Do agar bisa
-  // memakai nada adzan pilihan sendiri; default Adzan Makkah Rost).
+  // Dua nada sholat: tepat waktu (default adzan) dan 10 menit sebelumnya
+  // (default nada pendek). Masing-masing punya file kustom sendiri.
+  bool prayerNotifOn = true;
   String prayerNotifSound = 'adzan_mekkah_rost';
   String prayerNotifCustomName = '';
   String prayerNotifCustomUri = '';
+  bool prayerPreOn = true;
+  String prayerPreSound = 'chime';
+  String prayerPreCustomName = '';
+  String prayerPreCustomUri = '';
   int prayerChannelGen = 0;
 
   static const prayerSounds = [
@@ -524,67 +695,86 @@ class AppState extends ChangeNotifier {
 
   bool get hasCustomAlarm => customAlarmName.trim().isNotEmpty;
   bool get hasCustomSystemNotif => customNotifSystemName.trim().isNotEmpty;
-  bool get hasPrayerCustomSound => prayerNotifCustomName.trim().isNotEmpty;
+  /// Nada yang boleh dipakai pengingat 10 menit sebelum sholat. Adzan
+  /// sengaja tidak ada: adzan hanya menandai waktu yang sudah masuk.
+  static const prayerPreSounds = notifSounds;
 
-  Future<void> setPrayerNotifSound(String sound) async {
-    if (!prayerSounds.contains(sound) && !notifSounds.contains(sound)) return;
-    prayerNotifSound = sound;
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-      prayerSound: prayerNotifSound,
-      prayerCustomUri: prayerNotifCustomUri,
-      prayerChannelGen: prayerChannelGen,
-    );
+  PrayerTone get prayerAtTimeTone => PrayerTone(
+    sound: prayerNotifSound,
+    uri: prayerNotifCustomUri,
+    gen: prayerChannelGen,
+    on: prayerNotifOn,
+  );
+  PrayerTone get prayerBeforeTone => PrayerTone(
+    sound: prayerPreSound,
+    uri: prayerPreCustomUri,
+    gen: prayerChannelGen,
+    on: prayerPreOn,
+  );
+
+  String prayerSoundOf({required bool before}) =>
+      before ? prayerPreSound : prayerNotifSound;
+  String prayerCustomNameOf({required bool before}) =>
+      before ? prayerPreCustomName : prayerNotifCustomName;
+  bool prayerToneOn({required bool before}) =>
+      before ? prayerPreOn : prayerNotifOn;
+
+  void _configureNotif() => TodoNotif.configure(
+    sound: notifSound,
+    vibrate: notifVibrate,
+    customUri: notifCustomUri,
+    channelGen: notifChannelGen,
+    atTime: prayerAtTimeTone,
+    before: prayerBeforeTone,
+  );
+
+  Future<void> _applyPrayerTone() async {
+    _configureNotif();
     notifyListeners();
     await save();
     await TodoNotif.syncPrayers();
   }
 
+  Future<void> setPrayerToneOn(bool on, {required bool before}) {
+    if (before) {
+      prayerPreOn = on;
+    } else {
+      prayerNotifOn = on;
+    }
+    return _applyPrayerTone();
+  }
+
+  /// Pilih nada bawaan ('chime', 'adzan_madinah', 'sistem', …) untuk salah
+  /// satu pengingat. Nada di luar daftar yang diizinkan diabaikan.
+  Future<void> setPrayerSound(String sound, {required bool before}) async {
+    if (!(before ? prayerPreSounds : prayerSounds).contains(sound)) return;
+    if (before) {
+      prayerPreSound = sound;
+    } else {
+      prayerNotifSound = sound;
+    }
+    await _applyPrayerTone();
+  }
+
+  /// Pakai file audio user ([isSystem] false) atau nada bawaan HP.
   Future<void> setPrayerCustomSound(
     String name,
     String uri, {
+    required bool before,
     bool isSystem = false,
   }) async {
-    prayerNotifCustomName = name.trim();
-    prayerNotifCustomUri = uri.trim();
-    prayerChannelGen++;
-    prayerNotifSound = isSystem ? 'hp' : 'kustom';
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-      prayerSound: prayerNotifSound,
-      prayerCustomUri: prayerNotifCustomUri,
-      prayerChannelGen: prayerChannelGen,
-    );
-    notifyListeners();
-    await save();
-    await TodoNotif.syncPrayers();
-  }
-
-  Future<void> clearPrayerCustomSound() async {
-    prayerNotifCustomName = '';
-    prayerNotifCustomUri = '';
-    prayerChannelGen++;
-    if (prayerNotifSound == 'kustom' || prayerNotifSound == 'hp') {
-      prayerNotifSound = 'adzan_mekkah_rost';
+    final key = isSystem ? 'hp' : 'kustom';
+    if (before) {
+      prayerPreCustomName = name.trim();
+      prayerPreCustomUri = uri.trim();
+      prayerPreSound = key;
+    } else {
+      prayerNotifCustomName = name.trim();
+      prayerNotifCustomUri = uri.trim();
+      prayerNotifSound = key;
     }
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-      prayerSound: prayerNotifSound,
-      prayerCustomUri: prayerNotifCustomUri,
-      prayerChannelGen: prayerChannelGen,
-    );
-    notifyListeners();
-    await save();
-    await TodoNotif.syncPrayers();
+    prayerChannelGen++;
+    await _applyPrayerTone();
   }
 
   static const notifSounds = [
@@ -626,12 +816,7 @@ class AppState extends ChangeNotifier {
     if (activateForNotif) {
       notifSound = 'kustom';
     }
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-    );
+    _configureNotif();
     notifyListeners();
     await save();
     if (activateForNotif || uri.isNotEmpty) {
@@ -648,12 +833,7 @@ class AppState extends ChangeNotifier {
     notifCustomUri = uri.trim();
     notifChannelGen++;
     notifSound = 'hp';
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-    );
+    _configureNotif();
     notifyListeners();
     await save();
     await resyncNotifications();
@@ -667,12 +847,7 @@ class AppState extends ChangeNotifier {
       notifCustomUri = '';
     }
     await AlarmAudio.clearCustom();
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-    );
+    _configureNotif();
     notifyListeners();
     await save();
     await resyncNotifications();
@@ -682,12 +857,7 @@ class AppState extends ChangeNotifier {
   Future<void> setNotifPrefs({String? sound, bool? vibrate}) async {
     if (sound != null && notifSounds.contains(sound)) notifSound = sound;
     if (vibrate != null) notifVibrate = vibrate;
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-    );
+    _configureNotif();
     notifyListeners();
     await save();
     await resyncNotifications();
@@ -936,7 +1106,8 @@ class AppState extends ChangeNotifier {
 
   int get dailyWaterMl {
     int extra = activityLevel == 'active' ? 600 : 400;
-    return (weightKg * 35 + extra).round().clamp(2000, 4500);
+    // Dibulatkan ke 0,1 L supaya angkanya sama di semua halaman.
+    return ((weightKg * 35 + extra) / 100).round().clamp(20, 45) * 100;
   }
 
   /// Total air minum hari ini (ml) tersinkron antara Beranda dan halaman Air.
@@ -947,11 +1118,14 @@ class AppState extends ChangeNotifier {
     waterMlByDate[todayKey] = next;
     final now = DateTime.now();
     final waterKey = 'water_${now.year}_${now.month}_${now.day}';
-    final wasDone = eaten[waterKey] ?? false;
+    final wasDone = eatenNow[waterKey] ?? false;
     final isDone = next >= dailyWaterMl;
-    eaten[waterKey] = isDone;
-    if (isDone && !wasDone) {
-      addXp(25);
+    eatenNow[waterKey] = isDone;
+    if (isDone != wasDone) {
+      if (isDone) {
+        claimXp('air', 25);
+      }
+      recalculateStreak();
     }
     notifyListeners();
     await save();
@@ -1077,7 +1251,13 @@ class AppState extends ChangeNotifier {
       if (m.date.length >= 10) activeDates.add(m.date.substring(0, 10));
     }
 
-    eaten.forEach((k, v) {
+    for (final log in workoutLogs) {
+      activeDates.add(log.date);
+    }
+
+    // Semua bulan, supaya rentetan tidak putus saat bulan berganti.
+    final marks = {for (final m in eatenM.values) ...m};
+    marks.forEach((k, v) {
       if (v == true) {
         final parts = k.split('_');
         if (parts.length >= 4) {
@@ -1276,6 +1456,11 @@ class AppState extends ChangeNotifier {
     workoutDone.clear();
     waterMlByDate.clear();
     activities.clear();
+    workoutLogs.clear();
+    choicePlans.clear();
+    choiceFocus = 'push';
+    choiceMinutes = 0;
+    profileName = '';
     txns.clear();
     mealNotes.clear();
     customMeals.clear();
@@ -1302,9 +1487,14 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = '';
     notifCustomUri = '';
     notifChannelGen = 0;
+    prayerNotifOn = true;
     prayerNotifSound = 'adzan_mekkah_rost';
     prayerNotifCustomName = '';
     prayerNotifCustomUri = '';
+    prayerPreOn = true;
+    prayerPreSound = 'chime';
+    prayerPreCustomName = '';
+    prayerPreCustomUri = '';
     prayerChannelGen = 0;
     await AlarmAudio.clearCustom();
     notifyListeners();
@@ -1353,6 +1543,13 @@ class AppState extends ChangeNotifier {
 
   /// Proksi bucket bulan tampil — semua kode lama (eatIn, sheets, kartu,
   /// test format e{h}-{m}) tetap jalan tanpa berubah.
+  /// Centang bulan BERJALAN, tidak terpengaruh bulan yang sedang dibuka di
+  /// kalender Uang/Makan. Dipakai kebiasaan harian & air minum.
+  Map<String, bool> get eatenNow {
+    final n = DateTime.now();
+    return eatenM.putIfAbsent(keyOf(n.year, n.month), () => {});
+  }
+
   Map<String, bool> get eaten => eatenM.putIfAbsent(selKey, () => {});
   Map<String, bool> get bought => boughtM.putIfAbsent(selKey, () => {});
 
@@ -1382,6 +1579,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     loadRecovery = null;
+    await _loadAvatar(p);
     final raw = p.getString(prefKey);
     if (raw == null) {
       // Instalasi baru: seed tugas contoh + aktifkan buku besar hari ini.
@@ -1444,6 +1642,11 @@ class AppState extends ChangeNotifier {
     workoutDone.clear();
     waterMlByDate.clear();
     activities.clear();
+    workoutLogs.clear();
+    choicePlans.clear();
+    choiceFocus = 'push';
+    choiceMinutes = 0;
+    profileName = '';
     txns.clear();
     mealNotes.clear();
     customMeals.clear();
@@ -1479,9 +1682,14 @@ class AppState extends ChangeNotifier {
     customNotifSystemName = '';
     notifCustomUri = '';
     notifChannelGen = 0;
+    prayerNotifOn = true;
     prayerNotifSound = 'adzan_mekkah_rost';
     prayerNotifCustomName = '';
     prayerNotifCustomUri = '';
+    prayerPreOn = true;
+    prayerPreSound = 'chime';
+    prayerPreCustomName = '';
+    prayerPreCustomUri = '';
     prayerChannelGen = 0;
     studySubjects = [];
     studySessions = [];
@@ -1529,6 +1737,21 @@ class AppState extends ChangeNotifier {
     } else {
       waterMlByDate = {};
     }
+    workoutLogs = [
+      for (final e in (j['workoutLogs'] as List? ?? const []))
+        ?WorkoutLog.fromJson(e as Map<String, dynamic>),
+    ];
+    choicePlans = {
+      for (final e
+          in (j['choicePlans'] as Map<String, dynamic>? ?? const {}).entries)
+        e.key: [
+          for (final i in (e.value as List))
+            ?PlanItem.fromJson(i as Map<String, dynamic>),
+        ],
+    };
+    choiceFocus = j['choiceFocus'] as String? ?? 'push';
+    choiceMinutes = j['choiceMinutes'] as int? ?? 0;
+    profileName = j['profileName'] as String? ?? '';
     activities = [
       for (final e in (j['activities'] as List? ?? const []))
         if (e is Map<String, dynamic>) ?GpsActivity.fromJson(e),
@@ -1563,18 +1786,16 @@ class AppState extends ChangeNotifier {
         (ps != null && (prayerSounds.contains(ps) || notifSounds.contains(ps)))
             ? ps
             : 'adzan_mekkah_rost';
+    prayerNotifOn = j['prayerNotifOn'] as bool? ?? true;
+    prayerPreOn = j['prayerPreOn'] as bool? ?? true;
+    final pre = j['prayerPreSound'] as String?;
+    prayerPreSound = prayerPreSounds.contains(pre) ? pre! : 'chime';
+    prayerPreCustomName = (j['prayerPreCustomName'] as String? ?? '').trim();
+    prayerPreCustomUri = (j['prayerPreCustomUri'] as String? ?? '').trim();
     prayerNotifCustomName = (j['prayerNotifCustomName'] as String? ?? '').trim();
     prayerNotifCustomUri = (j['prayerNotifCustomUri'] as String? ?? '').trim();
     prayerChannelGen = j['prayerChannelGen'] as int? ?? 0;
-    TodoNotif.configure(
-      sound: notifSound,
-      vibrate: notifVibrate,
-      customUri: notifCustomUri,
-      channelGen: notifChannelGen,
-      prayerSound: prayerNotifSound,
-      prayerCustomUri: prayerNotifCustomUri,
-      prayerChannelGen: prayerChannelGen,
-    );
+    _configureNotif();
     studySubjects = (j['studySubjects'] as List? ?? [])
         .map((e) => StudySubject.fromJson(e as Map<String, dynamic>))
         .where((s) => s.name.isNotEmpty)
@@ -1660,6 +1881,14 @@ class AppState extends ChangeNotifier {
     'workout': workoutDone,
     'waterMlByDate': waterMlByDate,
     'activities': activities.map((a) => a.toJson()).toList(),
+    'workoutLogs': workoutLogs.map((l) => l.toJson()).toList(),
+    'choicePlans': {
+      for (final e in choicePlans.entries)
+        e.key: [for (final i in e.value) i.toJson()],
+    },
+    'choiceFocus': choiceFocus,
+    'choiceMinutes': choiceMinutes,
+    'profileName': profileName,
     'txns': txns.map((t) => t.toJson()).toList(),
     'mealNotes': mealNotes.map((n) => n.toJson()).toList(),
     'customMeals': customMeals.map((m) => m.toJson()).toList(),
@@ -1694,6 +1923,11 @@ class AppState extends ChangeNotifier {
     'customNotifSystemName': customNotifSystemName,
     'notifCustomUri': notifCustomUri,
     'notifChannelGen': notifChannelGen,
+    'prayerNotifOn': prayerNotifOn,
+    'prayerPreOn': prayerPreOn,
+    'prayerPreSound': prayerPreSound,
+    'prayerPreCustomName': prayerPreCustomName,
+    'prayerPreCustomUri': prayerPreCustomUri,
     'prayerNotifSound': prayerNotifSound,
     'prayerNotifCustomName': prayerNotifCustomName,
     'prayerNotifCustomUri': prayerNotifCustomUri,
@@ -1924,6 +2158,14 @@ class AppState extends ChangeNotifier {
     }
     mergeMap(j['workout'], workoutDone);
 
+    // ---- riwayat latihan (id unik) ----
+    final logIds = <int>{for (final l in workoutLogs) l.id};
+    for (final e in (j['workoutLogs'] as List? ?? const [])) {
+      final l = WorkoutLog.fromJson(e as Map<String, dynamic>);
+      if (l != null && logIds.add(l.id)) workoutLogs.add(l);
+    }
+    workoutLogs.sort((a, b) => b.id.compareTo(a.id));
+
     // ---- aktivitas GPS (id unik) ----
     final actIds = <String>{for (final a in activities) a.id};
     for (final e in (j['activities'] as List? ?? const [])) {
@@ -2007,52 +2249,243 @@ class AppState extends ChangeNotifier {
   /// membuka kuota klaim XP harian (buku besar `xpClaimed` utuh).
   Future<void> resetWorkout() async {
     workoutDone.clear();
-    waterMlByDate.clear();
     await flushNow();
   }
 
-  // ---- finance (total all-time; grid/grafik/tabel ikut bulan tampil) ----
-  // kat 'masuk' = pemasukan (tidak dihitung sebagai pengeluaran).
+  // ---- riwayat sesi latihan ----
+  static const _maxLogs = 500;
+
+  /// Kunci XP per jenis sesi: masing-masing sekali sehari.
+  static (String, int) workoutXpOf(String plan) {
+    if (plan == 'choice') return ('choice_plan', 60);
+    if (plan.startsWith('fokus')) return ('sesi_fokus', 50);
+    if (plan.startsWith('stretch')) return ('stretch', 20);
+    return ('sesi_program', 60);
+  }
+
+  /// Simpan sesi yang selesai. XP hanya diberikan bila minimal separuh set
+  /// dikerjakan. Mengembalikan XP yang didapat.
+  Future<int> addWorkoutLog(WorkoutLog log) async {
+    if (log.sets <= 0) return 0;
+    workoutLogs.insert(0, log);
+    if (workoutLogs.length > _maxLogs) {
+      workoutLogs.removeRange(_maxLogs, workoutLogs.length);
+    }
+    var gained = 0;
+    final (key, amount) = workoutXpOf(log.plan);
+    if (log.sets * 2 >= log.totalSets && claimXp(key, amount)) gained = amount;
+    recalculateStreak();
+    await flushNow();
+    return gained;
+  }
+
+  Future<void> deleteWorkoutLog(int id) async {
+    workoutLogs.removeWhere((l) => l.id == id);
+    await flushNow();
+  }
+
+  List<WorkoutLog> workoutLogsOn(String dateKey) => [
+    for (final l in workoutLogs)
+      if (l.date == dateKey) l,
+  ];
+
+  /// Sesi (bukan peregangan) sejak Senin minggu ini.
+  List<WorkoutLog> get workoutLogsThisWeek {
+    final monday = _mondayKey(DateTime.now());
+    return [
+      for (final l in workoutLogs)
+        if (!l.isStretch && l.date.compareTo(monday) >= 0) l,
+    ];
+  }
+
+  // ---- Choice Plan ----
+  List<PlanItem> choicePlan(String focus) =>
+      choicePlans[focus] ?? defaultChoice(focus);
+
+  bool choiceEdited(String focus) => choicePlans.containsKey(focus);
+
+  void setChoicePlan(String focus, List<PlanItem> items) {
+    choicePlans[focus] = List.unmodifiable(items);
+    notifyListeners();
+    unawaited(save());
+  }
+
+  void resetChoicePlan(String focus) {
+    choicePlans.remove(focus);
+    notifyListeners();
+    unawaited(save());
+  }
+
+  void setChoiceFocus(String focus) {
+    choiceFocus = focus;
+    notifyListeners();
+    unawaited(save());
+  }
+
+  void setChoiceMinutes(int minutes) {
+    choiceMinutes = minutes;
+    notifyListeners();
+    unawaited(save());
+  }
+
+  // ---- profil ----
+  void setProfileName(String name) {
+    final n = name.trim();
+    profileName = n.length > 30 ? n.substring(0, 30) : n;
+    notifyListeners();
+    unawaited(save());
+  }
+
+  /// Foto profil (PNG kecil, base64) disimpan di kunci sendiri supaya setiap
+  /// centang tugas tidak ikut menulis ulang gambarnya.
+  static const avatarKey = 'sv_avatar_v1';
+
+  Future<void> setAvatar(Uint8List? png) async {
+    avatar = png;
+    notifyListeners();
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (png == null) {
+        await p.remove(avatarKey);
+      } else {
+        await p.setString(avatarKey, base64Encode(png));
+      }
+    } catch (e) {
+      debugPrint('[AppState] foto profil gagal disimpan: $e');
+    }
+  }
+
+  Future<void> _loadAvatar(SharedPreferences p) async {
+    try {
+      final raw = p.getString(avatarKey);
+      avatar = raw == null || raw.isEmpty ? null : base64Decode(raw);
+    } catch (_) {
+      avatar = null;
+    }
+  }
+
+  // ---- keuangan ----
+  // Bulan mengikuti `Txn.bln`. 'masuk' = pemasukan, 'tabungan' = dipindah ke
+  // tabungan; selain itu belanja.
   int get totalOut =>
-      txns.where((t) => t.kat != 'masuk').fold(0, (a, t) => a + t.jml);
-  int get totalIn =>
-      txns.where((t) => t.kat == 'masuk').fold(0, (a, t) => a + t.jml);
-  int get monthOut => txns
-      .where((t) => t.bln == selKey && t.kat != 'masuk')
-      .fold(0, (a, t) => a + t.jml);
-  int get monthIn => txns
-      .where((t) => t.bln == selKey && t.kat == 'masuk')
-      .fold(0, (a, t) => a + t.jml);
+      txns.where((t) => t.isExpense).fold(0, (a, t) => a + t.jml);
+  int get totalIn => txns.where((t) => t.isIncome).fold(0, (a, t) => a + t.jml);
   int txnByDay(int h) => txns
-      .where((t) => t.bln == selKey && t.hari == h && t.kat != 'masuk')
+      .where((t) => t.bln == selKey && t.hari == h && t.isExpense)
       .fold(0, (a, t) => a + t.jml);
   int txnInByDay(int h) => txns
-      .where((t) => t.bln == selKey && t.hari == h && t.kat == 'masuk')
+      .where((t) => t.bln == selKey && t.hari == h && t.isIncome)
       .fold(0, (a, t) => a + t.jml);
   List<Txn> get txnsSel => txns.where((t) => t.bln == selKey).toList();
-  int get sisa => income + totalIn - totalOut;
-  int get sisaBudget => budget - totalOut;
-  int get monthSisa => income + monthIn - monthOut;
-  int get monthSisaBudget => budget - monthOut;
+
+  MoneyMonth moneyOf(int year, int month, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final key = keyOf(year, month);
+    final days = daysIn(year, month);
+    final isCurrent = year == n.year && month == n.month;
+    final past = year * 12 + month < n.year * 12 + n.month;
+    final perDay = List<int>.filled(days, 0);
+    final cats = <String, int>{};
+    var spent = 0, received = 0, saved = 0;
+    for (final t in txns) {
+      if (t.bln != key) continue;
+      if (t.isIncome) {
+        received += t.jml;
+      } else if (t.isSaving) {
+        saved += t.jml;
+      } else {
+        spent += t.jml;
+        perDay[(t.hari.clamp(1, days)) - 1] += t.jml;
+        final c = moneyCatOf(t.kat);
+        cats[c] = (cats[c] ?? 0) + t.jml;
+      }
+    }
+    return MoneyMonth(
+      year: year,
+      month: month,
+      budget: budget,
+      income: income,
+      spent: spent,
+      received: received,
+      saved: saved,
+      spentToday: isCurrent ? perDay[n.day - 1] : 0,
+      day: isCurrent ? n.day : (past ? days : 0),
+      isCurrent: isCurrent,
+      byCategory: cats,
+      perDay: perDay,
+    );
+  }
+
+  MoneyMonth get moneyNow {
+    final n = DateTime.now();
+    return moneyOf(n.year, n.month, now: n);
+  }
+
+  MoneyMonth get moneySel => moneyOf(calYear, calMonth);
+
+  /// Uang pegangan bulan berjalan & sisa budget bulan berjalan.
+  int get sisa => moneyNow.onHand;
+  int get sisaBudget => moneyNow.budgetLeft;
+
+  /// Bulan tujuan transaksi baru & tanggal bawaannya: hari ini bila bulan
+  /// yang tampil adalah bulan berjalan, selain itu tanggal 1.
+  int get _defaultDay {
+    final n = DateTime.now();
+    return calYear == n.year && calMonth == n.month ? n.day : 1;
+  }
 
   /// Mengembalikan id Txn yang dibuat (untuk pelacakan, mis. pembelian bumbu).
   Future<int> addTxn(
     String ket,
     int jml, {
-    int hari = 1,
-    String kat = 'protein',
+    int? hari,
+    String kat = 'makan',
     bool notify = true,
     String? bln,
   }) async {
     final id = DateTime.now().millisecondsSinceEpoch;
-    txns.insert(0, Txn(id, hari, ket, jml, kat, bln: bln ?? selKey));
+    txns.insert(
+      0,
+      Txn(id, hari ?? _defaultDay, ket, jml, kat, bln: bln ?? selKey),
+    );
     await flushNow(); // transaksi keuangan: tulis segera, jangan ditunda
     return id;
+  }
+
+  /// Ubah transaksi yang sudah tercatat. Setoran tabungan ikut menyesuaikan
+  /// nominal di target piano.
+  Future<void> updateTxn(
+    int id, {
+    required String ket,
+    required int jml,
+    required int hari,
+    required String kat,
+  }) async {
+    final i = txns.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final old = txns[i];
+    final keep = old.isSaving ? old.kat : kat;
+    txns[i] = Txn(id, hari, ket, jml, keep, bln: old.bln);
+    final d = piano.indexWhere((p) => p.txnId == id);
+    if (d >= 0) {
+      final p = piano[d];
+      piano[d] = PianoDep(p.id, p.week, jml, p.date, txnId: id);
+    }
+    await flushNow();
+  }
+
+  /// Kembalikan transaksi yang baru dihapus (tombol Urungkan).
+  Future<void> restoreTxn(Txn t, {PianoDep? deposit}) async {
+    if (txns.any((x) => x.id == t.id)) return;
+    txns.insert(0, t);
+    if (deposit != null) piano.add(deposit);
+    await flushNow();
   }
 
   /// Hapus Txn + sinkronkan state yang bergantung padanya (anti ORPHAN_LATCH).
   Future<void> delTxn(int id) async {
     txns.removeWhere((t) => t.id == id);
+    piano.removeWhere((d) => d.txnId != 0 && d.txnId == id);
     if (id == bumbuTxnId && bumbuTxnId != -1) {
       bumbuTxnId = -1;
       bumbuFin = false;
@@ -2203,7 +2636,6 @@ class AppState extends ChangeNotifier {
       berasTxnId = await addTxn(
         'Beras 10kg tambahan',
         150000,
-        hari: 11,
         kat: 'lain',
       );
       return;
@@ -2214,35 +2646,45 @@ class AppState extends ChangeNotifier {
   // ---- piano ----
   int get pianoTotal => piano.fold(0, (a, d) => a + d.amt);
 
-  Future<void> addSaving(int week, int amt) async {
+  /// Setor ke target piano. Selalu tercatat juga di Keuangan sebagai
+  /// tabungan bulan ini, supaya uang pegangan ikut berkurang.
+  Future<void> depositPiano(int amt, {String note = 'Tabungan piano'}) async {
+    if (amt <= 0) return;
+    final n = DateTime.now();
+    final id = await addTxn(
+      note,
+      amt,
+      hari: n.day,
+      kat: 'tabungan',
+      bln: keyOf(n.year, n.month),
+    );
     piano.add(
       PianoDep(
-        DateTime.now().millisecondsSinceEpoch,
-        week,
+        id + 1,
+        piano.length + 1,
         amt,
-        '${DateTime.now().day}-${DateTime.now().month}-${DateTime.now().year}',
+        '${n.day}-${n.month}-${n.year}',
+        txnId: id,
       ),
     );
     await flushNow();
   }
 
+  /// Sisihkan seperempat uang pegangan (Rp75.000 sampai Rp120.000).
   Future<void> takeFromSisa() async {
     final left = sisa;
     if (left < 75000) return;
-    final a = (left ~/ 4).clamp(75000, 120000);
-    piano.add(
-      PianoDep(
-        DateTime.now().millisecondsSinceEpoch + 1,
-        piano.length + 1,
-        a,
-        '${DateTime.now().day}-${DateTime.now().month}-${DateTime.now().year} (dari sisa)',
-      ),
+    await depositPiano(
+      (left ~/ 4).clamp(75000, 120000),
+      note: 'Tabungan piano dari sisa',
     );
-    await addTxn('Dialihkan ke tabungan piano', a, hari: 1, kat: 'lain');
   }
 
   Future<void> delSaving(int id) async {
-    piano.removeWhere((d) => d.id == id);
+    final i = piano.indexWhere((d) => d.id == id);
+    if (i < 0) return;
+    final d = piano.removeAt(i);
+    if (d.txnId != 0) txns.removeWhere((t) => t.id == d.txnId);
     await flushNow();
   }
 

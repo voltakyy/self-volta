@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -367,6 +366,9 @@ class _HomeShellState extends State<HomeShell> {
       _triggerFirstVisitSkeleton(p);
     });
   }
+
+  @visibleForTesting
+  void openPageForTest(String p) => _set(p);
 
   void _handleBackPress() {
     // 1. Tutup drawer jika sedang terbuka

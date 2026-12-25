@@ -13,6 +13,22 @@ import 'package:timezone/timezone.dart' as tz;
 import 'alarm_audio.dart';
 import 'prayer_service.dart';
 
+/// Nada satu jenis pengingat sholat. [uri] hanya dipakai saat [sound] bernilai
+/// 'kustom' (file pilihan user) atau 'hp' (nada bawaan perangkat). [gen] naik
+/// tiap kali sumber suara diganti supaya Android membuat kanal baru.
+class PrayerTone {
+  final String sound;
+  final String uri;
+  final int gen;
+  final bool on;
+  const PrayerTone({
+    required this.sound,
+    this.uri = '',
+    this.gen = 0,
+    this.on = true,
+  });
+}
+
 class TodoNotif {
   static final _plugin = FlutterLocalNotificationsPlugin();
 
@@ -33,11 +49,11 @@ class TodoNotif {
   /// supaya Android membuat kanal baru dengan suara terbaru.
   static int customChannelGen = 0;
 
-  /// Setelan nada KHUSUS notifikasi sholat (terpisah dari To-Do agar bisa
-  /// memakai audio adzan sendiri; default Adzan Makkah Rost).
-  static String prayerSound = 'adzan_mekkah_rost';
-  static String prayerCustomSoundUri = '';
-  static int prayerChannelGen = 0;
+  /// Dua nada sholat yang berdiri sendiri: [prayerAtTime] berbunyi tepat saat
+  /// waktu sholat masuk (default adzan), [prayerBefore] berbunyi 10 menit
+  /// sebelumnya (default nada pendek, tidak pernah adzan bawaan).
+  static PrayerTone prayerAtTime = const PrayerTone(sound: 'adzan_mekkah_rost');
+  static PrayerTone prayerBefore = const PrayerTone(sound: 'chime');
 
   static const prayerBuiltinSounds = [
     'adzan_mekkah_rost',
@@ -59,21 +75,15 @@ class TodoNotif {
     required bool vibrate,
     String? customUri,
     int? channelGen,
-    String? prayerSound,
-    String? prayerCustomUri,
-    int? prayerChannelGen,
+    PrayerTone? atTime,
+    PrayerTone? before,
   }) {
     TodoNotif.sound = sound;
     TodoNotif.vibrate = vibrate;
     if (customUri != null) TodoNotif.customSoundUri = customUri;
     if (channelGen != null) TodoNotif.customChannelGen = channelGen;
-    if (prayerSound != null) TodoNotif.prayerSound = prayerSound;
-    if (prayerCustomUri != null) {
-      TodoNotif.prayerCustomSoundUri = prayerCustomUri;
-    }
-    if (prayerChannelGen != null) {
-      TodoNotif.prayerChannelGen = prayerChannelGen;
-    }
+    if (atTime != null) TodoNotif.prayerAtTime = atTime;
+    if (before != null) TodoNotif.prayerBefore = before;
   }
 
   /// Inisialisasi: panggil satu kali di `main()`.
@@ -411,28 +421,24 @@ class TodoNotif {
       final preWhen = _nextDailyTime(preMin);
       final exactWhen = _nextDailyTime(exactMin);
 
-      if (preWhen != null) {
-        final preBody =
-            '⏳ 𝗛-𝟭𝟬 𝗠𝗲𝗻𝗶𝘁 ✦ Masuk $timeStr\n'
-            '📍 $city • 🕌 $name\n'
-            '─── ◈ Tinggalkan sejenak, bersiap wudhu ───';
+      final shown = timeStr.replaceAll(':', '.');
+      if (preWhen != null && prayerBefore.on) {
         await _scheduleDailySafe(
           _prayerIdBase + i * 2,
-          '🔔 𝗦𝗶𝗮𝗽 𝗦𝗵𝗼𝗹𝗮𝘁 · $name',
-          preBody,
+          '10 menit lagi $name',
+          'Masuk pukul $shown di $city. Selesaikan dulu yang dikerjakan, '
+              'lalu bersiap wudhu.',
           preWhen,
+          before: true,
         );
       }
-      if (exactWhen != null) {
-        final exactBody =
-            '⏰ 𝗧𝗲𝗽𝗮𝘁 𝗣𝘂𝗸𝘂𝗹 $timeStr ✦ $city\n'
-            '◈ Selamat menunaikan ibadah sholat $name\n'
-            '─── ✦ Tenangkan hati, jaga sholatmu ───';
+      if (exactWhen != null && prayerAtTime.on) {
         await _scheduleDailySafe(
           _prayerIdBase + i * 2 + 1,
-          '🕌 𝗪𝗮𝗸𝘁𝘂 𝗦𝗵𝗼𝗹𝗮𝘁 · $name',
-          exactBody,
+          'Waktunya sholat $name',
+          'Pukul $shown di $city. Selamat menunaikan sholat.',
           exactWhen,
+          before: false,
         );
       }
     }
@@ -445,29 +451,23 @@ class TodoNotif {
     }
   }
 
-  /// Kirim notifikasi sholat percobaan agar user bisa langsung mengecek
-  /// bunyi, judul, dan deskripsi notifikasi sholat di perangkatnya.
-  static Future<void> showPrayerTest() async {
+  /// Notifikasi sholat percobaan memakai kanal & nada yang sama persis dengan
+  /// pengingat asli. [before] = contoh pengingat 10 menit sebelum.
+  static Future<void> showPrayerTest({required bool before}) async {
     if (!ready) return;
     final info = PrayerService.instance.getNextPrayerInfo();
     final city = PrayerService.instance.selectedCity.name.split(' (').first;
-    final title = '🕌 𝗪𝗮𝗸𝘁𝘂 𝗦𝗵𝗼𝗹𝗮𝘁 · ${info.name}';
-    final body =
-        '⏰ 𝗧𝗲𝗽𝗮𝘁 𝗣𝘂𝗸𝘂𝗹 ${info.timeStr} ✦ $city\n'
-        '◈ Pengingat H-10 & tepat waktu aktif setiap hari\n'
-        '─── ✦ Tenangkan hati, jaga sholatmu ───';
+    final shown = info.timeStr.replaceAll(':', '.');
+    final title = before
+        ? '10 menit lagi ${info.name}'
+        : 'Waktunya sholat ${info.name}';
+    final body = 'Contoh pengingat · pukul $shown di $city.';
     try {
       await _plugin.show(
-        _prayerIdBase + 99,
+        _prayerIdBase + (before ? 98 : 99),
         title,
         body,
-        _details(
-          kind: 'sholat',
-          channelName: 'Jadwal Sholat',
-          channelDesc: 'Pengingat waktu sholat dan H-10 menit setiap hari',
-          title: title,
-          body: body,
-        ),
+        _prayerDetails(before: before, title: title, body: body),
       );
     } catch (_) {}
   }
@@ -492,20 +492,15 @@ class TodoNotif {
     int nid,
     String title,
     String body,
-    tz.TZDateTime when,
-  ) async {
+    tz.TZDateTime when, {
+    required bool before,
+  }) async {
     Future<void> run(bool exact) => _plugin.zonedSchedule(
       nid,
       title,
       body,
       when,
-      _details(
-        kind: 'sholat',
-        channelName: 'Jadwal Sholat',
-        channelDesc: 'Pengingat waktu sholat dan H-10 menit setiap hari',
-        title: title,
-        body: body,
-      ),
+      _prayerDetails(before: before, title: title, body: body),
       androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
@@ -682,20 +677,54 @@ class TodoNotif {
     );
   }
 
-  static String _channelKey(String soundKey, {bool isPrayer = false}) {
-    final s = isPrayer
-        ? ((prayerBuiltinSounds.contains(soundKey) ||
-                notifSoundKeys.contains(soundKey))
-            ? soundKey
-            : prayerSound)
-        : soundFor(soundKey);
-    final gen = isPrayer ? prayerChannelGen : customChannelGen;
+  static const _rawTones = {
+    'ding': 'notif_ding',
+    'chime': 'notif_chime',
+    'lembut': 'notif_lembut',
+    'kristal': 'notif_kristal',
+    'pagi': 'notif_pagi',
+    'tegas': 'notif_tegas',
+  };
+
+  /// Nama file `res/raw` untuk nada bawaan app, null bila bukan nada bawaan.
+  static String? rawToneOf(String key) =>
+      prayerBuiltinSounds.contains(key) ? key : _rawTones[key];
+
+  static AndroidNotificationSound? _soundOf(String key, String uri) {
+    if (key == 'kustom' || key == 'hp') {
+      return uri.isEmpty ? null : UriAndroidNotificationSound(uri);
+    }
+    final raw = rawToneOf(key);
+    return raw == null ? null : RawResourceAndroidNotificationSound(raw);
+  }
+
+  static String _channelKey(String s, int gen) {
     final customTag = (s == 'kustom' || s == 'hp') ? '_g$gen' : '';
     return '$s${customTag}_${vibrate ? 'getar' : 'senyap'}';
   }
 
+  static NotificationDetails _prayerDetails({
+    required bool before,
+    required String title,
+    required String body,
+  }) {
+    final tone = before ? prayerBefore : prayerAtTime;
+    return _build(
+      channelId:
+          '${before ? 'sholat_h10' : 'sholat'}_'
+          '${_channelKey(tone.sound, tone.gen)}_v5',
+      channelName: before ? '10 menit sebelum sholat' : 'Waktu sholat',
+      channelDesc: before
+          ? 'Pengingat 10 menit sebelum waktu sholat masuk'
+          : 'Pengingat tepat saat waktu sholat masuk',
+      sound: _soundOf(tone.sound, tone.uri),
+      title: title,
+      body: body,
+    );
+  }
+
   static NotificationDetails _details({
-    required String kind, // 'todo' | 'latihan' | 'sholat'
+    required String kind, // 'todo' | 'latihan'
     required String channelName,
     required String channelDesc,
     String? title,
@@ -703,43 +732,36 @@ class TodoNotif {
     String soundKey = '',
     bool alarm = false,
   }) {
-    final isPrayer = kind == 'sholat';
-    final effective = isPrayer
-        ? ((prayerBuiltinSounds.contains(soundKey) ||
-                notifSoundKeys.contains(soundKey))
-            ? soundKey
-            : prayerSound)
-        : soundFor(soundKey);
-    final uri = isPrayer ? prayerCustomSoundUri : customSoundUri;
-    AndroidNotificationSound? androidSound;
-    if ((effective == 'kustom' || effective == 'hp') && uri.isNotEmpty) {
-      androidSound = UriAndroidNotificationSound(uri);
-    } else if (prayerBuiltinSounds.contains(effective)) {
-      androidSound = RawResourceAndroidNotificationSound(effective);
-    } else {
-      final soundRes = switch (effective) {
-        'ding' => 'notif_ding',
-        'chime' => 'notif_chime',
-        'lembut' => 'notif_lembut',
-        'kristal' => 'notif_kristal',
-        'pagi' => 'notif_pagi',
-        'tegas' => 'notif_tegas',
-        _ => null,
-      };
-      if (soundRes != null) {
-        androidSound = RawResourceAndroidNotificationSound(soundRes);
-      }
-    }
+    final effective = soundFor(soundKey);
+    return _build(
+      channelId: '${kind}_${_channelKey(effective, customChannelGen)}_v4',
+      channelName: channelName,
+      channelDesc: channelDesc,
+      sound: _soundOf(effective, customSoundUri),
+      title: title,
+      body: body,
+      alarm: alarm,
+    );
+  }
 
+  static NotificationDetails _build({
+    required String channelId,
+    required String channelName,
+    required String channelDesc,
+    required AndroidNotificationSound? sound,
+    String? title,
+    String? body,
+    bool alarm = false,
+  }) {
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        '${kind}_${_channelKey(soundKey, isPrayer: isPrayer)}_v4',
+        channelId,
         channelName,
         channelDescription: channelDesc,
         importance: Importance.high,
         priority: Priority.high,
         playSound: true,
-        sound: androidSound,
+        sound: sound,
         enableVibration: vibrate,
         category: alarm
             ? AndroidNotificationCategory.alarm

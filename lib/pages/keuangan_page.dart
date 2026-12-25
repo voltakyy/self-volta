@@ -276,14 +276,7 @@ class KeuanganPage extends StatelessWidget {
                   .trim();
               final amt = int.tryParse(raw) ?? 0;
               if (amt <= 0) return;
-              final now = DateTime.now();
-              await st.addSaving(st.piano.length + 1, amt);
-              await st.addTxn(
-                'Setor Tabungan Piano',
-                amt,
-                hari: now.day,
-                kat: 'lain',
-              );
+              await st.depositPiano(amt);
               st.addXp(20);
               triumphBuzz();
               if (ctx.mounted) {
@@ -352,8 +345,8 @@ class KeuanganPage extends StatelessWidget {
       builder: (context, _) {
         final st = AppState.I;
         final budget = st.budget;
-        final totalOut = st.monthOut;
-        final sisaBudget = st.monthSisaBudget;
+        final totalOut = st.moneySel.spent;
+        final sisaBudget = st.moneySel.budgetLeft;
         final double usedRatio = budget > 0
             ? (totalOut / budget).clamp(0.0, 1.0)
             : 0.0;
@@ -516,7 +509,7 @@ class KeuanganPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        metric('Masuk', rp(st.monthIn)),
+                        metric('Masuk', rp(st.moneySel.received)),
                         Container(
                           width: 1,
                           height: 28,
@@ -530,7 +523,7 @@ class KeuanganPage extends StatelessWidget {
                           margin: const EdgeInsets.symmetric(horizontal: 12),
                           color: Star.ink.withValues(alpha: 0.07),
                         ),
-                        metric('Pegangan', rp(st.monthSisa)),
+                        metric('Pegangan', rp(st.moneySel.onHand)),
                       ],
                     ),
                   ],

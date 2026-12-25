@@ -109,9 +109,14 @@ class AlarmAudio {
   }
 
   /// Buka pemilih file audio milik user (MP3/WAV/M4A), salin ke app & MediaStore.
-  static Future<PickedAudioResult?> pickCustomAudio() async {
+  ///
+  /// [slot] memisahkan file per kegunaan ('' = To-Do, 'sholat', 'h10') supaya
+  /// mengganti satu nada tidak menghapus file nada lain.
+  static Future<PickedAudioResult?> pickCustomAudio({String slot = ''}) async {
     if (!_supported) return null;
-    final res = await _channel.invokeMapMethod<String, dynamic>('pickCustom');
+    final res = await _channel.invokeMapMethod<String, dynamic>('pickCustom', {
+      'slot': slot,
+    });
     if (res == null) return null;
     final name = (res['name'] as String? ?? '').trim();
     final uri = (res['uri'] as String? ?? '').trim();
@@ -142,10 +147,10 @@ class AlarmAudio {
   }
 
   /// Hapus file nada kustom dari penyimpanan app.
-  static Future<void> clearCustom() async {
+  static Future<void> clearCustom({String slot = ''}) async {
     if (!_supported) return;
     try {
-      await _channel.invokeMethod<void>('clearCustom');
+      await _channel.invokeMethod<void>('clearCustom', {'slot': slot});
     } catch (_) {}
   }
 
@@ -170,12 +175,25 @@ class AlarmAudio {
     } catch (_) {}
   }
 
+  /// Putar contoh nada bawaan app (nama file di `res/raw`, tanpa ekstensi).
+  static Future<void> previewRaw(String resource) => previewCustom(
+    uri: 'android.resource://com.selfvolta.self_volta/raw/$resource',
+  );
+
   /// Hentikan preview nada kustom.
   static Future<void> stopPreview() async {
     if (!_supported) return;
     _previewToken++;
     try {
       await _channel.invokeMethod<void>('stop');
+    } catch (_) {}
+  }
+
+  /// Jaga layar tetap menyala selama sesi latihan berjalan.
+  static Future<void> keepScreenOn(bool on) async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('keepScreenOn', {'on': on});
     } catch (_) {}
   }
 

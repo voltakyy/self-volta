@@ -208,7 +208,7 @@ class _OptionsCard extends StatelessWidget {
     }
     void save(int v) {
       final w = st.piano.length + 1;
-      st.addSaving(w, v);
+      st.depositPiano(v);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Nabung ${rp(v)} minggu ke-$w tercatat')),
       );

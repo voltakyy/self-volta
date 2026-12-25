@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'todo_notifications.dart';
 
@@ -174,8 +175,32 @@ class PrayerService extends ChangeNotifier {
   CityLocation get selectedCity => _selectedCity;
   DateTime get now => _now;
 
+  static const _cityKey = 'sv_prayer_city_v1';
+
+  /// Pulihkan kota pilihan user; dipanggil sekali saat app dibuka.
+  Future<void> restoreCity() async {
+    try {
+      final name = (await SharedPreferences.getInstance()).getString(_cityKey);
+      for (final c in kIndonesianCities) {
+        if (c.name == name) {
+          _selectedCity = c;
+          _cachedSchedule = null;
+          notifyListeners();
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _rememberCity(String name) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(_cityKey, name);
+    } catch (_) {}
+  }
+
   void setCity(CityLocation city) {
     _selectedCity = city;
+    unawaited(_rememberCity(city.name));
     _cachedSchedule = null;
     notifyListeners();
     unawaited(TodoNotif.syncPrayers());
