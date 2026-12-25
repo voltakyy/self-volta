@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/focus_timer.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'task_editor.dart';
@@ -23,84 +24,60 @@ class StudyPage extends StatefulWidget {
 }
 
 class _StudyPageState extends State<StudyPage> {
-  static const _presets = [15, 25, 50];
+  final _t = FocusTimer.I;
+  late int _seen = _t.finished;
 
-  int _preset = 25;
-  int _remaining = 25 * 60;
-  bool _running = false;
-  Timer? _tick;
-  int? _subjectId;
+  @override
+  void initState() {
+    super.initState();
+    _t.addListener(_onTimer);
+  }
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _t.removeListener(_onTimer);
     super.dispose();
   }
 
-  int? get _activeSubject {
-    final subs = AppState.I.studySubjects;
-    if (subs.isEmpty) return null;
-    if (_subjectId != null && subs.any((s) => s.id == _subjectId)) {
-      return _subjectId;
+  void _onTimer() {
+    if (!mounted) return;
+    if (_t.finished != _seen) {
+      _seen = _t.finished;
+      triumphBuzz();
+      _toast('Sesi ${_t.preset} menit tercatat.');
     }
-    return subs.first.id;
+    setState(() {});
   }
 
   void _select(int id) {
     iosTapBuzz();
-    setState(() => _subjectId = id);
+    if (!_t.pick(id)) _toast('Akhiri dulu sesi yang sedang berjalan.');
   }
 
   void _setPreset(int min) {
     iosTapBuzz();
-    _tick?.cancel();
-    setState(() {
-      _preset = min;
-      _remaining = min * 60;
-      _running = false;
-    });
+    if (_t.started) {
+      _toast('Akhiri dulu sesi yang sedang berjalan.');
+      return;
+    }
+    _t.setPreset(min);
   }
 
   void _startPause() {
     iosTapBuzz();
-    if (_running) {
-      _tick?.cancel();
-      setState(() => _running = false);
-      return;
-    }
-    if (AppState.I.studySubjects.isEmpty) {
+    if (_t.running) {
+      _t.pause();
+    } else if (_t.subject == null) {
       _toast('Tambah mata pelajaran dulu untuk mencatat sesi.');
-      return;
+    } else {
+      _t.start();
     }
-    setState(() => _running = true);
-    _tick?.cancel();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _remaining--);
-      if (_remaining <= 0) _finish();
-    });
   }
 
-  void _reset() {
-    _tick?.cancel();
-    setState(() {
-      _running = false;
-      _remaining = _preset * 60;
-    });
-  }
-
-  Future<void> _finish() async {
-    _tick?.cancel();
-    final id = _activeSubject;
-    setState(() {
-      _running = false;
-      _remaining = _preset * 60;
-    });
-    if (id == null) return;
-    triumphBuzz();
-    await AppState.I.logStudy(id, _preset);
-    if (!mounted) return;
-    _toast('Sesi $_preset menit tercatat.');
+  /// Menit yang sudah dijalani tidak dibuang diam-diam.
+  Future<void> _reset() async {
+    final m = await _t.stopAndLog();
+    if (mounted && m > 0) _toast('$m menit tercatat.');
   }
 
   void _toast(String copy) {
@@ -210,13 +187,13 @@ class _StudyPageState extends State<StudyPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: _FocusCard(
-                  timer: _timerLabel(),
-                  progress: 1 - (_remaining / (_preset * 60)),
-                  running: _running,
+                  timer: _t.label,
+                  progress: _t.progress,
+                  running: _t.running,
                   subjects: subs,
-                  activeId: _activeSubject,
-                  preset: _preset,
-                  presets: _presets,
+                  activeId: _t.subject,
+                  preset: _t.preset,
+                  presets: FocusTimer.presets,
                   onPreset: _setPreset,
                   onSubject: _select,
                   onStartPause: _startPause,
@@ -363,11 +340,6 @@ class _StudyPageState extends State<StudyPage> {
     );
   }
 
-  String _timerLabel() {
-    final m = (_remaining ~/ 60).toString().padLeft(2, '0');
-    final s = (_remaining % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
 }
 
 // ============================================================================
@@ -726,7 +698,7 @@ class _FocusCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: const Text('Reset timer'),
+                        child: const Text('Akhiri sesi'),
                       ),
                     ),
                   ],

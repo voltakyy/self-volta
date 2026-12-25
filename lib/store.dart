@@ -459,6 +459,25 @@ class StudySubject {
 }
 
 /// Satu sesi belajar yang sudah selesai (menit + tanggal).
+/// Satu kali minum yang dicatat.
+class WaterEntry {
+  final int id, minute, ml;
+  final String date;
+  const WaterEntry({
+    required this.id,
+    required this.date,
+    required this.minute,
+    required this.ml,
+  });
+  Map<String, dynamic> toJson() => {'id': id, 'd': date, 'm': minute, 'v': ml};
+  factory WaterEntry.fromJson(Map<String, dynamic> j) => WaterEntry(
+    id: j['id'] as int? ?? 0,
+    date: j['d'] as String? ?? '',
+    minute: j['m'] as int? ?? 0,
+    ml: j['v'] as int? ?? 0,
+  );
+}
+
 class StudySession {
   final int subjectId;
   final String date; // "yyyy-MM-dd"
@@ -949,24 +968,63 @@ class AppState extends ChangeNotifier {
   Future<void> deleteStudySubject(int id) async {
     studySubjects = studySubjects.where((s) => s.id != id).toList();
     studySessions = studySessions.where((s) => s.subjectId != id).toList();
-    notifyListeners();
-    await save();
+    await _syncStudy();
   }
 
-  Future<void> logStudy(int subjectId, int minutes) async {
+  Future<void> logStudy(int subjectId, int minutes, {DateTime? on}) async {
     if (minutes <= 0) return;
     studySessions = [
       ...studySessions,
       StudySession(
         subjectId: subjectId,
-        date: _dateKeyOf(DateTime.now()),
+        date: _dateKeyOf(on ?? DateTime.now()),
         minutes: minutes.clamp(1, 600),
       ),
     ];
-    if (studyMinutesOn(todayKey) >= studyDailyTarget) claimXp('fokus', 25);
+    await _syncStudy();
+  }
+
+  /// XP dan pilar fokus selalu mengikuti menit yang benar-benar tercatat.
+  Future<void> _syncStudy() async {
+    if (studyMinutesOn(todayKey) >= studyDailyTarget) {
+      claimXp('fokus', 25);
+    } else {
+      _unclaimXp('fokus');
+    }
     recalculateStreak();
     notifyListeners();
     await save();
+  }
+
+  List<StudySession> get studyToday => [
+    for (final s in studySessions)
+      if (s.date == todayKey) s,
+  ];
+
+  Future<void> updateStudySession(StudySession old, int minutes) async {
+    final i = studySessions.indexWhere((s) => identical(s, old));
+    if (i < 0) return;
+    studySessions = List.of(studySessions)
+      ..[i] = StudySession(
+        subjectId: old.subjectId,
+        date: old.date,
+        minutes: minutes.clamp(1, 600),
+      );
+    await _syncStudy();
+  }
+
+  Future<void> deleteStudySession(StudySession s) async {
+    studySessions = [
+      for (final x in studySessions)
+        if (!identical(x, s)) x,
+    ];
+    await _syncStudy();
+  }
+
+  Future<void> restoreStudySession(StudySession s) async {
+    if (studySessions.any((x) => identical(x, s))) return;
+    studySessions = [...studySessions, s];
+    await _syncStudy();
   }
 
   String get workoutReminderTimeLabel {
@@ -1129,9 +1187,70 @@ class AppState extends ChangeNotifier {
   /// Total air minum hari ini (ml) tersinkron antara Beranda dan halaman Air.
   int get waterMlToday => waterMlByDate[todayKey] ?? 0;
 
+  /// Minuman yang dicatat hari ini, urut waktu. Jumlahnya tidak pernah lebih
+  /// dari [waterMlToday]; selisihnya berasal dari data versi lama.
+  List<WaterEntry> waterLog = [];
+  List<WaterEntry> get waterToday => [
+    for (final e in waterLog)
+      if (e.date == todayKey) e,
+  ];
+
+  /// Catat satu minuman. Mengembalikan catatannya (untuk Urungkan), atau null
+  /// bila batas 6 L sehari sudah tercapai.
+  Future<WaterEntry?> logWater(int ml, {int? minute}) async {
+    final room = 6000 - waterMlToday;
+    final v = ml.clamp(0, room < 0 ? 0 : room);
+    if (v <= 0) return null;
+    final n = DateTime.now();
+    final e = WaterEntry(
+      id: _maxInt(waterLog.map((x) => x.id)) + 1,
+      date: todayKey,
+      minute: minute ?? n.hour * 60 + n.minute,
+      ml: v,
+    );
+    waterLog = [...waterToday, e];
+    await setWaterMlToday(waterMlToday + v);
+    return e;
+  }
+
+  Future<void> updateWater(int id, int ml) async {
+    final i = waterLog.indexWhere((e) => e.id == id);
+    if (i < 0) return;
+    final old = waterLog[i];
+    final v = ml.clamp(50, 6000 - (waterMlToday - old.ml));
+    waterLog = List.of(waterLog)
+      ..[i] = WaterEntry(id: id, date: old.date, minute: old.minute, ml: v);
+    await setWaterMlToday(waterMlToday - old.ml + v);
+  }
+
+  Future<void> deleteWater(int id) async {
+    final i = waterLog.indexWhere((e) => e.id == id);
+    if (i < 0) return;
+    final old = waterLog[i];
+    waterLog = List.of(waterLog)..removeAt(i);
+    await setWaterMlToday(waterMlToday - old.ml);
+  }
+
   Future<int> setWaterMlToday(int ml) async {
     final next = ml.clamp(0, 6000);
     waterMlByDate[todayKey] = next;
+    // Totalnya dikurangi langsung: potong dari catatan terakhir.
+    var extra = waterToday.fold(0, (a, e) => a + e.ml) - next;
+    while (extra > 0 && waterLog.isNotEmpty) {
+      final last = waterLog.last;
+      waterLog = List.of(waterLog)..removeLast();
+      if (last.ml > extra) {
+        waterLog.add(
+          WaterEntry(
+            id: last.id,
+            date: last.date,
+            minute: last.minute,
+            ml: last.ml - extra,
+          ),
+        );
+      }
+      extra -= last.ml;
+    }
     final now = DateTime.now();
     final waterKey = 'water_${now.year}_${now.month}_${now.day}';
     final wasDone = eatenNow[waterKey] ?? false;
@@ -1140,6 +1259,8 @@ class AppState extends ChangeNotifier {
     if (isDone != wasDone) {
       if (isDone) {
         claimXp('air', 25);
+      } else {
+        _unclaimXp('air');
       }
       recalculateStreak();
     }
@@ -1467,13 +1588,14 @@ class AppState extends ChangeNotifier {
     xpClaimed.clear();
     workoutDone.clear();
     waterMlByDate.clear();
+    waterLog = [];
     todoFiredInApp.clear();
     // Tugas berulang yang terlewat tetap melahirkan jadwal berikutnya,
     // supaya alarm/rutinitas tidak berhenti hanya karena satu hari bolong.
     for (final task in List<SvTask>.of(todos)) {
       if (task.done || task.repeat.isEmpty) continue;
       if (dateOf(task).compareTo(t) >= 0) continue;
-      _spawnNextOccurrence(task);
+      _spawnNextOccurrence(task, fromToday: true);
     }
     recalculateStreak(); // kemarin kosong = rentetan kembali ke 0
     // Pergantian hari = perubahan penting: tulis langsung (tanpa timer
@@ -1493,6 +1615,13 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Batalkan klaim hari ini karena catatan yang mendasarinya sudah tidak ada.
+  void _unclaimXp(String source) {
+    if (xpDay != todayKey) return;
+    final got = xpClaimed.remove(source);
+    if (got != null && got > 0) removeXp(got);
+  }
+
   /// Status sumber XP: true = sudah diklaim hari ini.
   bool isClaimed(String source) {
     if (xpDay != todayKey) return false;
@@ -1509,6 +1638,7 @@ class AppState extends ChangeNotifier {
     boughtM.clear();
     workoutDone.clear();
     waterMlByDate.clear();
+    waterLog = [];
     activities.clear();
     workoutLogs.clear();
     choicePlans.clear();
@@ -1638,7 +1768,7 @@ class AppState extends ChangeNotifier {
     final raw = p.getString(prefKey);
     if (raw == null) {
       // Instalasi baru: seed tugas contoh + aktifkan buku besar hari ini.
-      todos = defaultTodos();
+      todos = [for (final t in defaultTodos()) _dated(t)];
       rolloverIfNewDay();
       await flushNow(); // instalasi baru: tulis segera
       return;
@@ -1697,6 +1827,7 @@ class AppState extends ChangeNotifier {
     boughtM.clear();
     workoutDone.clear();
     waterMlByDate.clear();
+    waterLog = [];
     activities.clear();
     workoutLogs.clear();
     choicePlans.clear();
@@ -1785,6 +1916,10 @@ class AppState extends ChangeNotifier {
       if (legacy.isNotEmpty) boughtM[cur] = legacy;
     }
     workoutDone = _mb(j['workout']);
+    waterLog = [
+      for (final e in j['waterLog'] as List? ?? const [])
+        WaterEntry.fromJson((e as Map).cast<String, dynamic>()),
+    ];
     final wmRaw = j['waterMlByDate'];
     if (wmRaw is Map) {
       waterMlByDate = {
@@ -1910,8 +2045,9 @@ class AppState extends ChangeNotifier {
       todos = (j['todos'] as List? ?? [])
           .map((e) => SvTask.fromJson(e as Map<String, dynamic>))
           .toList();
+      todos = [for (final t in todos) _dated(t)];
     } else {
-      todos = defaultTodos();
+      todos = [for (final t in defaultTodos()) _dated(t)];
     }
     routineMarks = (j['routineMarks'] as List? ?? [])
         .map((e) => RoutineMark.fromJson(e as Map<String, dynamic>))
@@ -1942,6 +2078,7 @@ class AppState extends ChangeNotifier {
     'boughtM': boughtM,
     'workout': workoutDone,
     'waterMlByDate': waterMlByDate,
+    'waterLog': waterLog.map((e) => e.toJson()).toList(),
     'activities': activities.map((a) => a.toJson()).toList(),
     'workoutLogs': workoutLogs.map((l) => l.toJson()).toList(),
     'choicePlans': {
@@ -2352,7 +2489,33 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteWorkoutLog(int id) async {
-    workoutLogs.removeWhere((l) => l.id == id);
+    final i = workoutLogs.indexWhere((l) => l.id == id);
+    if (i < 0) return;
+    final gone = workoutLogs.removeAt(i);
+    final (key, _) = workoutXpOf(gone.plan);
+    // XP jenis sesi ini hanya bertahan bila masih ada sesi lain yang layak.
+    final earned = workoutLogs.any(
+      (l) =>
+          l.date == todayKey &&
+          l.sets * 2 >= l.totalSets &&
+          workoutXpOf(l.plan).$1 == key,
+    );
+    if (gone.date == todayKey && !earned) _unclaimXp(key);
+    recalculateStreak();
+    await flushNow();
+  }
+
+  /// Kembalikan sesi yang baru dihapus (tombol Urungkan).
+  Future<void> restoreWorkoutLog(WorkoutLog log) async {
+    if (workoutLogs.any((l) => l.id == log.id)) return;
+    workoutLogs
+      ..add(log)
+      ..sort((a, b) => b.id.compareTo(a.id));
+    final (key, amount) = workoutXpOf(log.plan);
+    if (log.date == todayKey && log.sets * 2 >= log.totalSets) {
+      claimXp(key, amount);
+    }
+    recalculateStreak();
     await flushNow();
   }
 
@@ -2515,7 +2678,12 @@ class AppState extends ChangeNotifier {
     bool notify = true,
     String? bln,
   }) async {
-    final id = DateTime.now().millisecondsSinceEpoch;
+    var id = DateTime.now().millisecondsSinceEpoch;
+    // Dua catatan di milidetik yang sama tidak boleh berbagi id: menghapus
+    // yang satu akan ikut menghapus yang lain.
+    while (txns.any((t) => t.id == id)) {
+      id++;
+    }
     txns.insert(
       0,
       Txn(id, hari ?? _defaultDay, ket, jml, kat, bln: bln ?? selKey),
@@ -2552,8 +2720,31 @@ class AppState extends ChangeNotifier {
     if (txns.any((x) => x.id == t.id)) return;
     txns.insert(0, t);
     if (deposit != null) piano.add(deposit);
+    if (txnsLoggedToday.contains(t)) {
+      t.isSaving ? claimXp('tabung', 20) : claimXp('catat_uang', 15);
+    }
+    recalculateStreak();
     await flushNow();
   }
+
+  /// Catatan uang BERTANGGAL hari ini, terlepas dari bulan yang sedang
+  /// dibuka di halaman Uang.
+  List<Txn> get txnsToday {
+    final n = DateTime.now();
+    final key = keyOf(n.year, n.month);
+    return [
+      for (final t in txns)
+        if (t.hari == n.day && t.bln == key) t,
+    ];
+  }
+
+  /// Catatan uang yang DIBUAT hari ini (tanggal belanjanya boleh lampau).
+  List<Txn> get txnsLoggedToday => [
+    for (final t in txns)
+      if (t.id > 1000000000000 &&
+          _dKey(DateTime.fromMillisecondsSinceEpoch(t.id)) == todayKey)
+        t,
+  ];
 
   /// Hapus Txn + sinkronkan state yang bergantung padanya (anti ORPHAN_LATCH).
   Future<void> delTxn(int id) async {
@@ -2569,6 +2760,10 @@ class AppState extends ChangeNotifier {
       berasFin = false;
       bumbuBeras = false;
     }
+    final left = txnsLoggedToday;
+    if (!left.any((t) => t.isSaving)) _unclaimXp('tabung');
+    if (left.every((t) => t.isSaving)) _unclaimXp('catat_uang');
+    recalculateStreak();
     await flushNow();
   }
 
@@ -2591,6 +2786,9 @@ class AppState extends ChangeNotifier {
     berasFin = false;
     bumbuTxnId = -1;
     berasTxnId = -1;
+    _unclaimXp('tabung');
+    _unclaimXp('catat_uang');
+    recalculateStreak();
     await flushNow();
   }
 
@@ -2768,6 +2966,8 @@ class AppState extends ChangeNotifier {
     if (i < 0) return;
     final d = piano.removeAt(i);
     if (d.txnId != 0) txns.removeWhere((t) => t.id == d.txnId);
+    if (!txnsLoggedToday.any((t) => t.isSaving)) _unclaimXp('tabung');
+    recalculateStreak();
     await flushNow();
   }
 
@@ -2778,8 +2978,17 @@ class AppState extends ChangeNotifier {
   static String _dKey(DateTime n) =>
       '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
 
-  /// Tanggal efektif tugas (tanpa tanggal = hari ini).
-  String dateOf(SvTask t) => t.date.isEmpty ? todayKey : t.date;
+  /// Tanggal efektif tugas. Data lama menyimpan "hari ini" sebagai kosong;
+  /// yang sudah selesai ikut tanggal selesainya, bukan hari ini terus.
+  String dateOf(SvTask t) => t.date.isNotEmpty
+      ? t.date
+      : t.done && t.doneAt.isNotEmpty
+      ? t.doneAt
+      : todayKey;
+
+  /// Tugas selalu disimpan dengan tanggal pasti, supaya "hari ini" tidak
+  /// ikut bergeser setiap tengah malam.
+  SvTask _dated(SvTask t) => t.date.isEmpty ? t.copyWith(date: dateOf(t)) : t;
 
   /// Tugas aktif (belum selesai) untuk tanggal tertentu, terurut:
   /// berjam dulu, tanpa jam di belakangan, lalu prioritas tertinggi.
@@ -2845,24 +3054,33 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> addTodo(SvTask t) async {
-    todos.add(t);
+    todos.add(_dated(t));
     await save();
-    _syncNotif(t);
+    _syncNotif(_dated(t));
   }
 
   Future<void> updateTodo(SvTask t) async {
     final i = todos.indexWhere((x) => x.id == t.id);
     if (i < 0) return;
-    todos[i] = t;
+    todos[i] = _dated(t);
     await save();
-    _syncNotif(t);
+    _syncNotif(todos[i]);
   }
 
   Future<void> deleteTodo(int id) async {
     todos.removeWhere((t) => t.id == id);
+    _unclaimXp('todo_${id}_$todayKey');
+    recalculateStreak();
     await save();
     unawaited(TodoNotif.cancel(id));
   }
+
+  /// Tugas belum selesai dari hari-hari sebelumnya (bukan yang berulang:
+  /// itu sudah melahirkan jadwal barunya sendiri).
+  List<SvTask> get leftovers => [
+    for (final t in todos)
+      if (!t.done && t.repeat.isEmpty && dateOf(t).compareTo(todayKey) < 0) t,
+  ];
 
   /// Lewati satu tanggal dari tugas berulang; serinya tetap jalan.
   /// Mengembalikan id jadwal berikutnya yang dibuat (untuk Urungkan).
@@ -2887,6 +3105,10 @@ class AppState extends ChangeNotifier {
   Future<void> restoreTodo(int index, SvTask t) async {
     final i = index.clamp(0, todos.length);
     todos.insert(i, t);
+    if (t.done && t.doneAt == todayKey && t.xp > 0) {
+      claimXp('todo_${t.id}_$todayKey', t.xp);
+    }
+    recalculateStreak();
     await save();
     _syncNotif(t);
   }
@@ -2910,6 +3132,9 @@ class AppState extends ChangeNotifier {
         // Tugas sekali jalan yang dilepas dari serinya tidak boleh
         // menyeret jadwal berulang asalnya.
         if (t.repeat.isEmpty) break;
+        // Membatalkan centang tanggal lampau tidak boleh menghapus jadwal
+        // hari ini.
+        if (dateOf(t).compareTo(todayKey) < 0) break;
         if (x.done || x.seriesId != series) continue;
         if (dateOf(x).compareTo(dateOf(t)) <= 0) continue;
         removed.add(x.id);
@@ -2985,14 +3210,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// Tanggal berikutnya untuk tugas berulang (selalu setelah hari ini).
-  DateTime? _nextRepeatDate(SvTask t) {
+  /// [fromToday] dipakai saat pergantian hari: tugas kemarin yang terlewat
+  /// harus muncul HARI INI, bukan melompat ke besok.
+  DateTime? _nextRepeatDate(SvTask t, {bool fromToday = false}) {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day);
     var base = DateTime.tryParse(dateOf(t)) ?? start;
     base = DateTime(base.year, base.month, base.day);
     switch (t.repeat) {
       case 'harian':
-        if (!base.isAfter(start)) {
+        if (fromToday && base.isBefore(start)) {
+          base = start;
+        } else if (!base.isAfter(start)) {
           base = start.add(const Duration(days: 1));
         } else {
           base = base.add(const Duration(days: 1));
@@ -3001,7 +3230,9 @@ class AppState extends ChangeNotifier {
         // Pertahankan hari-dalam-minggu asli (mis. Selasa tetap Selasa).
         if (!base.isAfter(start)) {
           final daysBehind = start.difference(base).inDays;
-          final weeks = (daysBehind ~/ 7) + 1;
+          final weeks = fromToday && daysBehind > 0
+              ? (daysBehind / 7).ceil()
+              : (daysBehind ~/ 7) + 1;
           base = base.add(Duration(days: 7 * weeks));
         } else {
           base = base.add(const Duration(days: 7));
@@ -3018,7 +3249,7 @@ class AppState extends ChangeNotifier {
           }
           final last = DateTime(y, m + 1, 0).day;
           base = DateTime(y, m, origDay.clamp(1, last));
-        } while (!base.isAfter(start));
+        } while (fromToday ? base.isBefore(start) : !base.isAfter(start));
       default:
         return null;
     }
@@ -3028,16 +3259,18 @@ class AppState extends ChangeNotifier {
   /// Buat salinan tugas berulang untuk tanggal berikutnya. Tidak dobel:
   /// bila seri sudah punya tugas aktif pada tanggal itu, lewati.
   /// Mengembalikan id salinan baru, atau 0 bila tidak ada yang dibuat.
-  int _spawnNextOccurrence(SvTask t) {
-    final next = _nextRepeatDate(t);
+  int _spawnNextOccurrence(SvTask t, {bool fromToday = false}) {
+    final next = _nextRepeatDate(t, fromToday: fromToday);
     if (next == null) return 0;
     final series = t.seriesId == 0 ? t.id : t.seriesId;
     final nextKey = _dKey(next);
     final exists = todos.any(
       (x) =>
           !x.done &&
+          x.id != t.id &&
           x.seriesId == series &&
-          dateOf(x) == nextKey &&
+          // Sudah ada jadwal berikutnya (tanggal mana pun): jangan dobel.
+          dateOf(x).compareTo(dateOf(t)) > 0 &&
           x.repeat == t.repeat,
     );
     if (exists) return 0;

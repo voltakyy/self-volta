@@ -18,6 +18,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader(
+      'Fredoka',
+    )..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf'))).load();
   });
 
   Future<void> pumpHome(
@@ -55,11 +58,7 @@ void main() {
             problems.add(details.exceptionAsString());
           };
           try {
-            await pumpHome(
-              tester,
-              size: Size(width, 7000),
-              scale: scale,
-            );
+            await pumpHome(tester, size: Size(width, 7000), scale: scale);
 
             expect(find.byKey(const Key('hero-prayer-mode')), findsOneWidget);
             expect(find.byKey(const Key('hero-weather-mode')), findsOneWidget);
@@ -113,7 +112,9 @@ void main() {
     }
   }
 
-  testWidgets('panggung pilar menampilkan rentetan dan level dari AppState', (tester) async {
+  testWidgets('panggung pilar menampilkan rentetan dan level dari AppState', (
+    tester,
+  ) async {
     final oldStreak = AppState.I.streak;
     final oldXp = AppState.I.xp;
     addTearDown(() {
@@ -125,8 +126,7 @@ void main() {
 
     await pumpHome(tester);
 
-    expect(find.text('9'), findsOneWidget);
-    expect(find.text('hari beruntun'), findsOneWidget);
+    expect(find.text('9 hari beruntun'), findsOneWidget);
     expect(find.byKey(const Key('pilar-level')), findsOneWidget);
   });
 
@@ -161,11 +161,7 @@ void main() {
         problems.add(details.exceptionAsString());
       };
       try {
-        await pumpHome(
-          tester,
-          size: Size(width, 7000),
-          scale: scale,
-        );
+        await pumpHome(tester, size: Size(width, 7000), scale: scale);
         await tester.tap(find.byKey(const Key('hero-weather-mode')));
         await tester.pumpAndSettle();
 

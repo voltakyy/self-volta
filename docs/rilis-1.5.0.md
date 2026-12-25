@@ -10,10 +10,11 @@
 - **Nada sholat**: lonceng di kartu sholat membuka dua pilihan, *Waktu sholat* dan
   *10 menit sebelum*. Keduanya bisa dimatikan, diganti nada bawaan, atau memakai
   file audio sendiri. Adzan bawaan tidak tersedia untuk *10 menit sebelum*.
-- **Pilar Harian** baru: wajik beda ukuran dengan garis tepi sebagai progres, dan
-  uang berbentuk karcis. Air minum dicatat lewat pop-up.
-- **Hari beruntun**: rantai tujuh hari di Beranda, ketuk untuk kalender empat
-  minggu, syarat hari terhitung, dan sumber XP.
+- **Pilar Harian** baru, Pulau Menyala: lima benda di pulau, satu ruang di
+  bawahnya. Tugas, air, latihan, fokus, dan uang dicatat, diubah, dihapus, dan
+  diurungkan dari Beranda. Benda menyala saat target pilarnya tercapai.
+- **Hari beruntun**: tujuh lampu hari di Beranda. Lampu menyala dengan satu
+  catatan apa saja; ketuk untuk kalender empat minggu dan sumber XP.
 - **Latihan**: sesi hari ini di depan, rencana seminggu, contoh gerakan bergerak,
   mode sesi layar penuh dengan jeda otomatis.
 - **Choice Plan**: mulai dari kelompok otot, urutkan gerakan, sesuaikan ke durasi.
@@ -34,6 +35,15 @@
 - Menghapus setoran ikut menghapus catatan uangnya, dan sebaliknya.
 - Target kalori, protein, dan air memakai satu sumber di semua halaman.
 - Paket menu Beranda dan Makan kini sama (Senin A sampai Minggu G).
+
+- Menghapus catatan uang, sesi latihan, sesi fokus, atau tugas selesai kini ikut
+  menghitung ulang pilar, rentetan, dan XP hari itu; Urungkan mengembalikannya.
+- Dua catatan uang yang dibuat bersamaan tidak lagi berbagi id.
+- Tugas harian atau mingguan yang terlewat muncul lagi di hari yang benar.
+  Sebelumnya tugas harian yang bolong kemarin melompat ke besok.
+- Tugas selalu punya tanggal pasti, jadi yang selesai kemarin tidak lagi
+  terhitung selesai hari ini.
+- Jam fokus tetap jalan saat halaman ditutup atau aplikasi dimatikan.
 
 ## Dihapus
 

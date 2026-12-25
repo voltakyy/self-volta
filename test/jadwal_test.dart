@@ -47,6 +47,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
 
     final st = AppState.I;
     st.todos = [
@@ -108,6 +111,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
 
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1.0;

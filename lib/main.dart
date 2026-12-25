@@ -10,6 +10,7 @@ import 'services/activity_recorder.dart';
 import 'services/alarm_audio.dart';
 import 'services/prayer_service.dart';
 import 'services/todo_notifications.dart';
+import 'services/focus_timer.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -23,6 +24,7 @@ Future<void> main() async {
     unawaited(openAlarmFromPayload(payload));
   });
   await AppState.I.load();
+  await FocusTimer.I.load();
   await PrayerService.instance.restoreCity();
   final now = DateTime.now();
   if (AppState.I.calYear != now.year || AppState.I.calMonth != now.month) {

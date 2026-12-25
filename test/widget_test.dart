@@ -19,6 +19,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
   });
 
   test('centang makan format e{h}-{m} masuk hitungan paket', () async {
@@ -298,7 +301,7 @@ void main() {
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
     expect(find.text('SELF VOLTA'), findsWidgets);
-    expect(find.text('Pilar harian'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
   });
 
   testWidgets('semua halaman ke-render tanpa exception', (
@@ -308,13 +311,13 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> viaNav(String label, String judul) async {
-      await tester.tap(find.text(label));
+      await tester.tap(find.text(label).last); // nama pilar ada di Beranda juga
       await tester.pumpAndSettle();
-      expect(find.text(judul), findsWidgets);
+      expect(find.textContaining(judul), findsWidgets);
     }
 
     await viaNav('Latihan', 'Kalistenik di kamar, tanpa alat.');
-    await viaNav('Beranda', 'Pilar harian');
+    await viaNav('Beranda', 'hari beruntun');
     await viaNav('Uang', 'Uang');
     await viaNav('Makan', 'Dapur');
 
@@ -347,10 +350,13 @@ void main() {
       await tester.tap(drawerItem(item).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text(judul), mayRepeat ? findsWidgets : findsOneWidget);
+      expect(
+        find.textContaining(judul),
+        mayRepeat ? findsWidgets : findsOneWidget,
+      );
     }
 
-    await viaDrawer('Beranda', 'Pilar harian');
+    await viaDrawer('Beranda', 'hari beruntun');
     await viaDrawer('Jadwal Harian', 'Jadwal Harian', mayRepeat: true);
     await viaDrawer('Fokus belajar', 'Fokus belajar', mayRepeat: true);
     await viaDrawer('Latihan', 'Kalistenik di kamar, tanpa alat.');
@@ -386,7 +392,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
-    expect(find.text('Pilar harian'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
@@ -414,7 +420,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
-    expect(find.text('Pilar harian'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
 
     // Beranda -> Planning via tab bawah.
     await tester.tap(find.text('Makan').last);
@@ -424,10 +430,10 @@ void main() {
     // Planning -> Beranda via tab bawah.
     await tester.tap(find.text('Beranda').last);
     await tester.pumpAndSettle();
-    expect(find.text('Pilar harian'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
 
     // Shell tetap hidup.
-    expect(find.text('Uang'), findsOneWidget);
+    expect(find.text('Uang'), findsWidgets);
     expect(find.byIcon(Icons.menu_rounded).first, findsOneWidget);
   });
 

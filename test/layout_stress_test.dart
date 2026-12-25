@@ -40,6 +40,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
   });
 
   final pages = <String, Widget Function()>{

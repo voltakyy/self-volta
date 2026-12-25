@@ -126,16 +126,6 @@ class _JadwalPageState extends State<JadwalPage> {
     );
   }
 
-  /// Tugas belum selesai dari hari-hari sebelumnya (bukan yang berulang:
-  /// itu sudah melahirkan jadwal barunya sendiri).
-  List<SvTask> _leftovers(AppState st) {
-    final today = dKey(_now);
-    return [
-      for (final t in st.todos)
-        if (!t.done && t.repeat.isEmpty && st.dateOf(t).compareTo(today) < 0) t,
-    ];
-  }
-
   Future<void> _pullToToday(List<SvTask> list) async {
     iosTapBuzz();
     final st = AppState.I;
@@ -169,7 +159,7 @@ class _JadwalPageState extends State<JadwalPage> {
       final timed = open.where((t) => t.timeMin >= 0).toList();
       final untimed = open.where((t) => t.timeMin < 0).toList();
       final doneAll = all.where((t) => t.done).length;
-      final left = _isToday ? _leftovers(st) : const <SvTask>[];
+      final left = _isToday ? st.leftovers : const <SvTask>[];
 
       return Stack(
         children: [

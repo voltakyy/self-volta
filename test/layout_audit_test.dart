@@ -37,6 +37,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
   });
 
   final pages = <String, Widget Function()>{
@@ -399,7 +402,7 @@ void main() {
     expect(find.text('Rutinitas bulan ini'), findsOneWidget);
     // Yang tampil hanya tugas terdekat; sisanya cukup dibuka di Jadwal.
     expect(find.byKey(const Key('pilar-jadwal')), findsOneWidget);
-    expect(find.text('Bayar kos bulan ini'), findsNothing);
+    expect(find.text('Tugas keenam'), findsNothing);
   });
 
   testWidgets('Beranda: centang kebiasaan tidak menggeser baris', (
@@ -469,6 +472,8 @@ void main() {
       onNavigate: (page) => nav = page,
     );
     await tester.tap(find.byKey(const Key('pilar-jadwal')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('jadwal-semua')));
     await tester.pump(const Duration(milliseconds: 60));
     expect(nav, 'jadwal');
     await tester.tap(find.text('Semua resep'));
@@ -484,6 +489,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
+    await tester.tap(find.byKey(const Key('pilar-jadwal')));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('pilar-tambah')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

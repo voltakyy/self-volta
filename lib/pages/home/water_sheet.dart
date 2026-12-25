@@ -7,10 +7,11 @@ import '../../store.dart';
 import '../../theme.dart';
 import '../../ui_kit.dart';
 import '../../widgets.dart';
+import '../task_editor.dart' show timeLabel;
+import 'pulau_lembar.dart';
 
-String litres(int ml) => (ml / 1000)
-    .toStringAsFixed(ml % 100 == 0 ? 1 : 2)
-    .replaceAll('.', ',');
+String litres(int ml) =>
+    (ml / 1000).toStringAsFixed(ml % 100 == 0 ? 1 : 2).replaceAll('.', ',');
 
 Future<void> showWaterSheet(BuildContext context) {
   iosTapBuzz();
@@ -23,16 +24,20 @@ class _WaterSheet extends StatefulWidget {
   State<_WaterSheet> createState() => _WaterSheetState();
 }
 
-class _WaterSheetState extends State<_WaterSheet> {
-  int? _before;
-
-  Future<void> _change(int delta) async {
+class _WaterSheetState extends State<_WaterSheet> with SheetUndo {
+  Future<void> _add(int ml) async {
     final st = AppState.I;
     final before = st.waterMlToday;
-    final after = await st.addWaterMlToday(delta);
+    final e = await st.logWater(ml);
     if (!mounted) return;
-    if (before < st.dailyWaterMl && after >= st.dailyWaterMl) triumphBuzz();
-    setState(() => _before = before);
+    if (e == null) {
+      svToast(context, 'Sudah 6 liter, batas catatan sehari.');
+      return;
+    }
+    if (before < st.dailyWaterMl && st.waterMlToday >= st.dailyWaterMl) {
+      triumphBuzz();
+    }
+    offerUndo('${e.ml} ml tercatat', () => st.deleteWater(e.id));
   }
 
   @override
@@ -42,6 +47,7 @@ class _WaterSheetState extends State<_WaterSheet> {
       final st = AppState.I;
       final ml = st.waterMlToday, target = st.dailyWaterMl;
       final left = target - ml;
+      final older = ml - st.waterToday.fold<int>(0, (a, e) => a + e.ml);
       return SheetFrame(
         title: 'Air minum hari ini',
         children: [
@@ -84,7 +90,7 @@ class _WaterSheetState extends State<_WaterSheet> {
                     border: false,
                     radius: 16,
                     padding: const EdgeInsets.fromLTRB(6, 14, 6, 12),
-                    onTap: () => _change(ml),
+                    onTap: () => _add(ml),
                     child: Column(
                       children: [
                         Icon(icon, size: 22, color: Star.water),
@@ -105,29 +111,56 @@ class _WaterSheetState extends State<_WaterSheet> {
               ],
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: ml == 0 ? null : () => _change(-250),
-                  child: const FittedBox(child: Text('Kurangi 250 ml')),
-                ),
+          undoBar(),
+          const SizedBox(height: 18),
+          Text('Tercatat hari ini', style: sv(15, w: FontWeight.w800)),
+          if (ml == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text('Belum ada.', style: sv(14, c: Star.mut)),
+            ),
+          for (final e in st.waterToday.reversed)
+            RecRow(
+              key: ValueKey('air-${e.id}'),
+              icon: Icons.water_drop_outlined,
+              title: '${e.ml} ml',
+              sub: timeLabel(e.minute),
+              trailing: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Kurangi 50 ml',
+                    onPressed: e.ml <= 50
+                        ? null
+                        : () => st.updateWater(e.id, e.ml - 50),
+                    icon: const Icon(Icons.remove_rounded, size: 20),
+                  ),
+                  IconButton(
+                    tooltip: 'Tambah 50 ml',
+                    onPressed: ml >= 6000
+                        ? null
+                        : () => st.updateWater(e.id, e.ml + 50),
+                    icon: const Icon(Icons.add_rounded, size: 20),
+                  ),
+                ],
               ),
-              Expanded(
-                child: TextButton(
-                  onPressed: _before == null
-                      ? null
-                      : () async {
-                          iosTapBuzz();
-                          await st.setWaterMlToday(_before!);
-                          if (mounted) setState(() => _before = null);
-                        },
-                  child: const FittedBox(child: Text('Urungkan')),
-                ),
-              ),
-            ],
-          ),
+              onDelete: () {
+                st.deleteWater(e.id);
+                offerUndo(
+                  '${e.ml} ml dihapus',
+                  () => st.logWater(e.ml, minute: e.minute),
+                );
+              },
+            ),
+          if (older > 0)
+            RecRow(
+              icon: Icons.water_drop_outlined,
+              title: '$older ml',
+              sub: 'dari versi sebelumnya',
+              onDelete: () {
+                st.setWaterMlToday(ml - older);
+                offerUndo('$older ml dihapus', () => st.setWaterMlToday(ml));
+              },
+            ),
         ],
       );
     },

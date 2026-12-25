@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../store.dart';
 import '../../theme.dart';
 import '../../ui_kit.dart';
-import 'diamond.dart';
+import 'pulau_scene.dart';
 
 const kFlame = Color(0xFFFF8A1F);
 
@@ -14,17 +14,30 @@ const _dayShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 String _key(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+/// Pilar yang targetnya tercapai hari ini: bendanya di pulau menyala.
+/// Lebih ketat daripada hitungan rentetan, yang cukup satu catatan apa saja.
+Map<String, bool> pillarsLit(AppState st) {
+  final on = st.pillarsOn(AppState.todayKey);
+  final tasks = st.todos.where((t) => st.dateOf(t) == AppState.todayKey);
+  return {
+    'jadwal': tasks.isEmpty
+        ? on.contains('jadwal')
+        : tasks.every((t) => t.done),
+    'air': on.contains('air'),
+    'latihan': on.contains('latihan'),
+    'fokus': st.studyMinutesOn(AppState.todayKey) >= AppState.studyDailyTarget,
+    'uang': on.contains('uang'),
+  };
+}
+
 /// Kalimat status hari ini, dipakai di Beranda dan di lembar penjelasan.
 String streakStatus(AppState st) {
-  final n = st.pillarsOn(AppState.todayKey).length;
-  if (n > 0) {
-    return n == AppState.pillars.length
-        ? 'Hari ini aman, semua pilar jalan.'
-        : 'Hari ini aman, $n dari ${AppState.pillars.length} pilar jalan.';
-  }
+  final n = pillarsLit(st).values.where((x) => x).length;
+  if (n == 5) return 'Pulau menyala penuh!';
+  if (st.activeToday) return 'Hari ini aman, $n dari 5 menyala';
   return st.streak > 0
-      ? 'Hari ini belum terhitung. Selesaikan satu pilar supaya tidak kembali ke 0.'
-      : 'Selesaikan satu pilar hari ini untuk mulai.';
+      ? 'Satu catatan hari ini menjaga rentetanmu'
+      : 'Mulai dengan satu catatan hari ini';
 }
 
 class Flame extends StatelessWidget {
@@ -74,7 +87,7 @@ class _FlamePainter extends CustomPainter {
   bool shouldRepaint(_FlamePainter o) => o.lit != lit;
 }
 
-/// Angka rentetan dan tujuh hari terakhir sebagai rantai.
+/// Kepala pulau: rentetan, level, dan tujuh lampu hari yang digantung.
 class StreakStrip extends StatelessWidget {
   final DateTime now;
   const StreakStrip({super.key, required this.now});
@@ -82,182 +95,175 @@ class StreakStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = AppState.I;
-    final on = st.activeToday;
-    return Semantics(
-      button: true,
-      label:
-          '${st.streak} hari beruntun. ${streakStatus(st)} Ketuk untuk penjelasan.',
-      child: ExcludeSemantics(
-        child: InkWell(
-          key: const Key('pilar-streak'),
-          onTap: () => showStreakSheet(context),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Flame(size: 50, lit: on),
-                    const SizedBox(width: 12),
-                    Text(
-                      '${st.streak}',
-                      style: sv(
-                        44,
-                        w: FontWeight.w800,
-                        c: Colors.white,
-                        h: 1,
-                        ls: -2,
-                        tab: true,
-                      ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label:
+                      '${st.streak} hari beruntun. ${streakStatus(st)}. Ketuk untuk penjelasan.',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    key: const Key('pilar-streak'),
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => showStreakSheet(context),
+                    child: Row(
+                      children: [
+                        Flame(size: 52, lit: st.activeToday),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '${st.streak} hari beruntun',
+                                  style: fr(26, w: 700, c: Colors.white),
+                                ),
+                              ),
+                              Text(
+                                streakStatus(st),
+                                style: fr(15, c: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'hari beruntun',
-                        style: sv(15, w: FontWeight.w700, c: Colors.white),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Color(0xFFAAB3D6),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _chain(st),
-                const SizedBox(height: 12),
-                Text(
-                  streakStatus(st),
-                  style: sv(
-                    13,
-                    w: FontWeight.w600,
-                    c: on ? const Color(0xFFC9D0EC) : const Color(0xFFFFC078),
-                    h: 1.4,
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              _level(context, st),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _chain(AppState st) {
-    final days = [
-      for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i),
-    ];
-    final hit = [for (final d in days) st.pillarsOn(_key(d)).isNotEmpty];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < 7; i++)
-          Expanded(
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 34,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Mata rantai hanya tersambung antar hari yang aktif.
-                      Row(
-                        children: [
-                          Expanded(child: _link(i > 0 && hit[i] && hit[i - 1])),
-                          Expanded(child: _link(i < 6 && hit[i] && hit[i + 1])),
-                        ],
-                      ),
-                      DayDiamond(
-                        r: i == 6 ? 17 : 14,
-                        active: hit[i],
-                        today: i == 6,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                FittedBox(
-                  child: Text(
-                    i == 6 ? 'Hari ini' : _dayShort[days[i].weekday - 1],
-                    style: sv(
-                      12,
-                      w: i == 6 ? FontWeight.w800 : FontWeight.w500,
-                      c: i == 6 ? Colors.white : const Color(0xFFAAB3D6),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        _lamps(st),
       ],
     );
   }
 
-  Widget _link(bool on) =>
-      Container(height: 4, color: on ? kFlame : Colors.transparent);
-}
-
-class DayDiamond extends StatelessWidget {
-  final double r;
-  final bool active, today, light;
-  const DayDiamond({
-    super.key,
-    required this.r,
-    required this.active,
-    this.today = false,
-    this.light = false,
-  });
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: r * 2,
-    child: CustomPaint(
-      painter: _DayPainter(active, today, light),
-      child: active
-          ? Icon(Icons.check_rounded, size: r, color: const Color(0xFF3B1D00))
-          : null,
+  Widget _level(BuildContext context, AppState st) => Semantics(
+    button: true,
+    label: 'Level ${st.level}, ${st.xpInLevel} dari ${st.targetXpInLevel} XP',
+    excludeSemantics: true,
+    child: InkResponse(
+      key: const Key('pilar-level'),
+      onTap: () => showStreakSheet(context),
+      child: SizedBox.square(
+        dimension: 62,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+            ),
+            CircularProgressIndicator(
+              value: st.levelProgress,
+              strokeWidth: 5,
+              strokeAlign: BorderSide.strokeAlignInside,
+              color: Pulau.gold,
+              backgroundColor: Colors.white,
+            ),
+            Padding(
+              padding: const EdgeInsets.all(11),
+              child: FittedBox(
+                child: Column(
+                  children: [
+                    Text('Level', style: fr(13, h: 1.05)),
+                    Text('${st.level}', style: fr(23, w: 700, h: 1.05)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
+
+  Widget _lamps(AppState st) {
+    const dip = 22.0;
+    return CustomPaint(
+      painter: const _WirePainter(dip),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(9, 0, 9, 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Builder(
+                  builder: (_) {
+                    final d = DateTime(now.year, now.month, now.day - 6 + i);
+                    final x = (i + .5) / 7;
+                    final on = st.pillarsOn(_key(d)).isNotEmpty;
+                    return Padding(
+                      padding: EdgeInsets.only(top: 4 * dip * x * (1 - x)),
+                      child: Semantics(
+                        label:
+                            '${_dayShort[d.weekday - 1]}, ${on ? 'ada catatan' : 'kosong'}',
+                        excludeSemantics: true,
+                        child: Column(
+                          children: [
+                            DayBulb(size: 40, on: on, today: i == 6),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              child: Text(
+                                _dayShort[d.weekday - 1],
+                                style: fr(
+                                  14,
+                                  w: i == 6 ? 700 : 500,
+                                  c: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _DayPainter extends CustomPainter {
-  final bool active, today, light;
-  const _DayPainter(this.active, this.today, this.light);
+class _WirePainter extends CustomPainter {
+  final double dip;
+  const _WirePainter(this.dip);
   @override
-  void paint(Canvas canvas, Size s) {
-    if (active || !today) {
-      canvas.drawPath(
-        diamondPath(s),
-        Paint()
-          ..color = active
-              ? kFlame
-              : light
-              ? Star.fillStrong
-              : const Color(0xFF2A3157),
-      );
-    }
-    if (today && !active) {
-      canvas.drawPath(
-        diamondPath(s, inset: 1.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = kFlame,
-      );
-    }
-  }
-
+  void paint(Canvas c, Size s) => c.drawPath(
+    Path()
+      ..moveTo(0, 2)
+      ..quadraticBezierTo(s.width / 2, 2 + dip * 2, s.width, 2),
+    Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3,
+  );
   @override
-  bool shouldRepaint(_DayPainter o) => o.active != active || o.today != today;
+  bool shouldRepaint(_WirePainter o) => false;
 }
 
 const _pillarInfo = {
-  'jadwal': ('Jadwal', 'Selesaikan satu tugas atau kebiasaan'),
-  'latihan': ('Latihan', 'Selesaikan satu sesi atau rekam aktivitas'),
-  'air': ('Air minum', 'Capai target minum'),
-  'fokus': ('Fokus belajar', 'Selesaikan satu sesi fokus'),
-  'uang': ('Uang', 'Catat satu pemasukan atau pengeluaran'),
+  'jadwal': 'Semua tugas hari ini selesai',
+  'air': 'Capai target minum',
+  'latihan': 'Selesaikan satu sesi atau rekam aktivitas',
+  'fokus': 'Belajar ${AppState.studyDailyTarget} menit',
+  'uang': 'Catat satu pemasukan atau pengeluaran',
 };
 
 Future<void> showStreakSheet(BuildContext context) =>
@@ -273,6 +279,7 @@ class _StreakSheet extends StatelessWidget {
       final st = AppState.I;
       final now = DateTime.now();
       final today = st.pillarsOn(AppState.todayKey);
+      final lit = pillarsLit(st);
       // Empat minggu, Senin sampai Minggu, berakhir di minggu ini.
       final first = DateTime(now.year, now.month, now.day - now.weekday - 20);
       final xp = <(String, String, bool)>[
@@ -349,26 +356,27 @@ class _StreakSheet extends StatelessWidget {
               ],
             ),
           const SizedBox(height: 18),
-          Text('Supaya hari terhitung', style: sv(15, w: FontWeight.w800)),
+          Text('Lampu hari', style: sv(15, w: FontWeight.w800)),
           Text(
-            'Cukup satu dari lima pilar. Sehari penuh tanpa catatan, hitungannya kembali ke 0.',
+            'Menyala dengan satu catatan apa saja: tugas selesai, target minum, latihan, sesi fokus, atau catatan uang. Sehari penuh kosong, rentetan kembali ke 0.',
+            style: sv(13, c: Star.mut, h: 1.45),
+          ),
+          const SizedBox(height: 18),
+          Text('Benda di pulau', style: sv(15, w: FontWeight.w800)),
+          Text(
+            'Menyala saat target pilarnya tercapai.',
             style: sv(13, c: Star.mut, h: 1.45),
           ),
           const SizedBox(height: 4),
-          for (final id in AppState.pillars)
-            _row(
-              _pillarInfo[id]!.$1,
-              _pillarInfo[id]!.$2,
-              null,
-              today.contains(id),
-            ),
+          for (final id in Pulau.order)
+            _row(Pulau.names[id]!, _pillarInfo[id]!, null, lit[id]!),
           const SizedBox(height: 18),
           Text(
             'Level ${st.level}, ${st.levelTitle}',
             style: sv(15, w: FontWeight.w800),
           ),
           const SizedBox(height: 8),
-          ProgressLine(st.levelProgress, color: const Color(0xFF4F46E5)),
+          ProgressLine(st.levelProgress, color: Pulau.teal),
           const SizedBox(height: 6),
           Text(
             '${st.xpInLevel} dari ${st.targetXpInLevel} XP menuju level ${st.level + 1}',
@@ -402,9 +410,9 @@ class _StreakSheet extends StatelessWidget {
     return SizedBox(
       height: 38,
       child: Center(
-        child: DayDiamond(
-          r: 15,
-          active: st.pillarsOn(_key(d)).isNotEmpty,
+        child: DayBulb(
+          size: 30,
+          on: st.pillarsOn(_key(d)).isNotEmpty,
           today: d == today,
           light: true,
         ),
