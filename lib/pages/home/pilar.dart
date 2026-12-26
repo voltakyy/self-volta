@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../tour/tour.dart';
 import '../../services/focus_timer.dart';
 import '../../store.dart';
 import '../../theme.dart';
@@ -126,7 +127,7 @@ class _PilarHarianState extends State<PilarHarian> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             StreakStrip(now: widget.now),
-            PulauScene(
+            TourSpot('tur-pulau', child: PulauScene(
               selected: _sel,
               lit: lit,
               water: st.dailyWaterMl <= 0
@@ -139,7 +140,7 @@ class _PilarHarianState extends State<PilarHarian> {
                   : math.min(2, (done * 3 / total).ceil()),
               beat: _timer.running ? _timer.left : -1,
               onPick: _pick,
-            ),
+            )),
             ColoredBox(
               color: Pulau.petrol,
               child: LayoutBuilder(

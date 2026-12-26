@@ -206,10 +206,25 @@ void main() {
       await tester.pumpWidget(app(const TabunganPage(), size, scale));
 
       Future<void> tap(Finder f) async {
+        // Babinya terus bergerak, jadi tidak menunggu sampai diam.
+        if (f.evaluate().isEmpty) {
+          final list = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          list.position.jumpTo(0);
+          await tester.pump();
+          await tester.scrollUntilVisible(
+            f,
+            250,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
         await tester.ensureVisible(f);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 50));
         await tester.tap(f);
-        await tester.pumpAndSettle();
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
       }
 
       await tap(find.byKey(const Key('target-ubah')));
@@ -238,7 +253,19 @@ void main() {
       await tap(find.text('Urungkan'));
       expect(st.savingTotal, 80000);
       expect(st.goal.name, 'Sepeda');
+
+      // Melebihi uang pegangan: ditanya dulu, tidak langsung tercatat.
+      st.income = 1000;
+      await st.setGoal(const SavingGoal(target: 5000000));
+      await tester.pumpAndSettle();
+      await tap(find.byKey(const Key('setor-1')));
+      expect(find.text('Uang pegangan tidak cukup'), findsOneWidget);
+      await tap(find.text('Batal'));
+      expect(st.savingTotal, 80000);
+      await tap(find.byKey(const Key('tabung-pegangan')));
+      expect(find.textContaining('saldo utama di halaman Uang'), findsWidgets);
       expect(tester.takeException(), isNull);
+      st.income = 900000;
     });
   }
 

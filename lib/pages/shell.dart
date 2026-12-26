@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../tour/tour.dart';
 import '../data.dart';
 import '../services/backup_service.dart';
 import '../services/todo_notifications.dart';
@@ -84,7 +85,10 @@ class _HomeShellState extends State<HomeShell> {
         unawaited(
           Future<void>.delayed(const Duration(milliseconds: 450), () {
             if (mounted) {
-              unawaited(maybeShowDevicePermissionOnboarding(context));
+              unawaited(
+                maybeShowDevicePermissionOnboarding(context)
+                    .then((_) => _offerTour()),
+              );
             }
           }),
         );
@@ -206,6 +210,7 @@ class _HomeShellState extends State<HomeShell> {
     _lifecycle.dispose();
     _midnightTicker?.cancel();
     _skeletonTimer?.cancel();
+    _tourTimer?.cancel();
     super.dispose();
   }
 
@@ -369,7 +374,12 @@ class _HomeShellState extends State<HomeShell> {
     // Halaman turunan menyorot tab induknya di bilah bawah.
     final i = switch (p) {
       'workout' || 'choice_plan' => 0,
-      'planning' || 'booster' || 'tips' || 'minggu1' || 'minggu2' || 'buat' => 1,
+      'planning' ||
+      'booster' ||
+      'tips' ||
+      'minggu1' ||
+      'minggu2' ||
+      'buat' => 1,
       'home' || 'jadwal' || 'study' => 2,
       'keuangan' || 'ingin' => 3,
       _ => 4,
@@ -379,12 +389,50 @@ class _HomeShellState extends State<HomeShell> {
       _lastNav = i;
       _triggerFirstVisitSkeleton(p);
     });
+    if (Tour.I.wants(p)) _queueTour(p);
   }
 
   @visibleForTesting
   void openPageForTest(String p) => _set(p);
 
+  Timer? _tourTimer;
+
+  /// Buka halamannya lalu mulai turnya, juga bila sudah pernah dilihat.
+  void _startTour(String page) {
+    _set(page);
+    _queueTour(page, force: true);
+  }
+
+  void _queueTour(String page, {bool force = false}) {
+    _tourTimer?.cancel();
+    // Menunggu peralihan halaman dan kerangka kosongnya selesai.
+    _tourTimer = Timer(const Duration(milliseconds: 520), () {
+      if (!mounted || _page != page || Tour.I.active) return;
+      if (!force && !Tour.I.wants(page)) return;
+      if (_scaffoldKey.currentState?.isDrawerOpen ?? false) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      Tour.I.start(context, page);
+    });
+  }
+
+  Future<void> _offerTour() async {
+    if (!mounted || !Tour.I.shouldAsk) return;
+    final yes = await askForTour(context);
+    await Tour.I.answer(yes);
+    if (!mounted) return;
+    if (yes) {
+      _startTour('home');
+    } else {
+      svToast(context, 'Turnya bisa dibuka kapan saja lewat Panduan.');
+    }
+  }
+
   void _handleBackPress() {
+    if (Tour.I.active) {
+      Tour.I.skip();
+      return;
+    }
     // 1. Tutup drawer jika sedang terbuka
     if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
       _scaffoldKey.currentState?.closeDrawer();
@@ -443,9 +491,7 @@ class _HomeShellState extends State<HomeShell> {
     // Beranda, To-Do, dan Study memakai kanvas kertas hangat; app bar ikut
     // kanvas itu agar tidak ada sambungan dua nada abu-krem di bagian atas.
     final isPaperPage =
-        _page == 'home' ||
-        _page == 'jadwal' ||
-        _page == 'study';
+        _page == 'home' || _page == 'jadwal' || _page == 'study';
 
     return PopScope(
       canPop: false,
@@ -475,6 +521,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 actions: [
                   IconButton(
+                    key: const Key('tur-panduan'),
                     tooltip: 'Panduan',
                     icon: const Icon(Icons.menu_book_outlined),
                     onPressed: () {
@@ -529,6 +576,7 @@ class _HomeShellState extends State<HomeShell> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
             child: SharpVBottomNavBar(
+              key: const Key('tur-nav'),
               selectedIndex: _lastNav,
               onItemSelected: (i) {
                 if (i == 4) {
@@ -548,7 +596,10 @@ class _HomeShellState extends State<HomeShell> {
                 }
               },
               items: const [
-                SharpVNavItem(icon: Icons.fitness_center_rounded, label: 'Latihan'),
+                SharpVNavItem(
+                  icon: Icons.fitness_center_rounded,
+                  label: 'Latihan',
+                ),
                 SharpVNavItem(icon: Icons.soup_kitchen_rounded, label: 'Makan'),
                 SharpVNavItem(icon: Icons.home_rounded, label: 'Beranda'),
                 SharpVNavItem(icon: Icons.savings_rounded, label: 'Uang'),
@@ -563,28 +614,38 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _drawer() {
     const groups = <(String, List<(String, String, IconData)>)>[
-      ('Sehari-hari', [
-        ('home', 'Beranda', Icons.home_rounded),
-        ('jadwal', 'Jadwal Harian', Icons.event_note_rounded),
-        ('study', 'Fokus belajar', Icons.school_rounded),
-      ]),
-      ('Tubuh', [
-        ('workout', 'Latihan', Icons.fitness_center_rounded),
-        ('choice_plan', 'Choice Plan', Icons.tune_rounded),
-      ]),
-      ('Makan', [
-        ('planning', 'Jadwal makan & resep', Icons.soup_kitchen_rounded),
-        ('buat', 'Kombinasi paket', Icons.add_circle_outline_rounded),
-        ('booster', 'Booster berat badan', Icons.bolt_rounded),
-        ('tips', 'Tips masak cepat', Icons.timer_outlined),
-      ]),
-      ('Uang', [
-        ('keuangan', 'Uang', Icons.account_balance_wallet_rounded),
-        ('ingin', 'Tabungan', Icons.savings_rounded),
-      ]),
-      ('Bantuan', [
-        ('panduan', 'Panduan', Icons.menu_book_rounded),
-      ]),
+      (
+        'Sehari-hari',
+        [
+          ('home', 'Beranda', Icons.home_rounded),
+          ('jadwal', 'Jadwal Harian', Icons.event_note_rounded),
+          ('study', 'Fokus belajar', Icons.school_rounded),
+        ],
+      ),
+      (
+        'Tubuh',
+        [
+          ('workout', 'Latihan', Icons.fitness_center_rounded),
+          ('choice_plan', 'Choice Plan', Icons.tune_rounded),
+        ],
+      ),
+      (
+        'Makan',
+        [
+          ('planning', 'Jadwal makan & resep', Icons.soup_kitchen_rounded),
+          ('buat', 'Kombinasi paket', Icons.add_circle_outline_rounded),
+          ('booster', 'Booster berat badan', Icons.bolt_rounded),
+          ('tips', 'Tips masak cepat', Icons.timer_outlined),
+        ],
+      ),
+      (
+        'Uang',
+        [
+          ('keuangan', 'Uang', Icons.account_balance_wallet_rounded),
+          ('ingin', 'Tabungan', Icons.savings_rounded),
+        ],
+      ),
+      ('Bantuan', [('panduan', 'Panduan', Icons.menu_book_rounded)]),
     ];
     void go(String k) {
       iosTapBuzz();
@@ -619,10 +680,7 @@ class _HomeShellState extends State<HomeShell> {
                               overflow: TextOverflow.ellipsis,
                               style: sv(17, w: FontWeight.w800, ls: -.3),
                             ),
-                            Text(
-                              'Lihat profil',
-                              style: sv(13, c: Star.mut),
-                            ),
+                            Text('Lihat profil', style: sv(13, c: Star.mut)),
                           ],
                         ),
                       ),
@@ -718,7 +776,7 @@ class _HomeShellState extends State<HomeShell> {
       case 'choice_plan':
         return ChoicePlanPage(onNavigate: _set);
       case 'panduan':
-        return PanduanPage(onNavigate: _set);
+        return PanduanPage(onNavigate: _set, onTour: _startTour);
       case 'planning':
         return PlanningPage(onGo: _set);
       case 'keuangan':
@@ -734,7 +792,7 @@ class _HomeShellState extends State<HomeShell> {
       case 'tips':
         return const TipsPage();
       case 'ingin':
-        return const TabunganPage();
+        return TabunganPage(onNavigate: _set);
       case 'buat':
         return const BuatPage();
       default:

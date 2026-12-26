@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../tour/tour.dart';
 import '../data.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -89,10 +90,10 @@ class _KeuanganPageState extends State<KeuanganPage> {
                   },
           ),
           const SizedBox(height: 8),
-          _Overview(m: m),
+          TourSpot('tur-jatah', child: _Overview(m: m)),
           const SizedBox(height: 10),
           if (m.year * 12 + m.month <= now.year * 12 + now.month)
-            _Actions(date: date),
+            TourSpot('tur-catat', child: _Actions(date: date)),
           const SizedBox(height: 18),
           SectionTitle(
             'Belanja per hari',
@@ -102,6 +103,7 @@ class _KeuanganPageState extends State<KeuanganPage> {
           ),
           const SizedBox(height: 8),
           Panel(
+            key: const Key('tur-belanja'),
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
             child: Column(
               children: [
@@ -273,7 +275,15 @@ class _Overview extends StatelessWidget {
                 _fact('Masuk', rp(m.received)),
                 const SizedBox(width: 10),
               ],
-              _fact('Pegangan', rp(m.onHand)),
+              Expanded(
+                child: InkWell(
+                  key: const Key('uang-pegangan'),
+                  onTap: m.isCurrent ? () => showOnHandSheet(context) : null,
+                  child: Row(
+                    children: [_fact('Uang pegangan', rp(m.onHand))],
+                  ),
+                ),
+              ),
             ],
           ),
         ],

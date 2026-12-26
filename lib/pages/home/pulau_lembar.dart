@@ -1,6 +1,8 @@
 // Lembar catatan hari ini untuk latihan, fokus, dan uang: lihat, ubah,
 // hapus, dan urungkan tanpa pindah halaman.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../services/focus_timer.dart';
@@ -74,9 +76,26 @@ class RecRow extends StatelessWidget {
 /// Pesan batal di dalam lembar. Toast biasa tertutup oleh lembarnya.
 mixin SheetUndo<T extends StatefulWidget> on State<T> {
   (String, VoidCallback?)? _undo;
-  void note(String text) => setState(() => _undo = (text, null));
-  void offerUndo(String text, VoidCallback back) =>
-      setState(() => _undo = (text, back));
+  Timer? _undoTimer;
+
+  void note(String text) => _show((text, null));
+
+  /// Sama seperti toast: kesempatan mengurungkan hanya 3 detik.
+  void _show((String, VoidCallback?) v) {
+    _undoTimer?.cancel();
+    _undoTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _undo = null);
+    });
+    setState(() => _undo = v);
+  }
+
+  @override
+  void dispose() {
+    _undoTimer?.cancel();
+    super.dispose();
+  }
+
+  void offerUndo(String text, VoidCallback back) => _show((text, back));
 
   Widget undoBar() {
     final u = _undo;

@@ -53,7 +53,10 @@ void main() {
         await tester.ensureVisible(find.byKey(Key(key)));
         await tester.pump();
         await tester.tap(find.byKey(Key(key)));
-        await tester.pumpAndSettle();
+        // Tidak menunggu pulau berhenti bergerak: Urungkan hanya 3 detik.
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
       }
 
       // Benda di pulau membuka ruangnya, tidak pindah halaman.
@@ -102,7 +105,7 @@ void main() {
       await tapKey('uang-catatan');
       expect(find.byKey(ValueKey('uang-${t.id}')), findsOneWidget);
       await tester.tap(find.byTooltip('Hapus ${t.ket}'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(AppState.I.txns.length, before);
       await tapKey('lembar-urungkan');
       expect(AppState.I.txns.length, before + 1);

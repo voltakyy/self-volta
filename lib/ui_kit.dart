@@ -712,7 +712,10 @@ void svToast(BuildContext context, String text, {SnackBarAction? action}) {
       SnackBar(
         content: Text(text),
         action: action,
-        duration: Duration(milliseconds: action == null ? 2200 : 4500),
+        duration: Duration(milliseconds: action == null ? 2200 : 2750),
+        // Ditambah animasi masuk, pesan dengan Urungkan tampil 3 detik.
+        // Bawaan Flutter: pesan bertombol menetap sampai ditutup sendiri.
+        persist: false,
       ),
     );
 }

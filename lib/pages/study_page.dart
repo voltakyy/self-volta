@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../tour/tour.dart';
 import '../services/focus_timer.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -186,26 +187,33 @@ class _StudyPageState extends State<StudyPage> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: _FocusCard(
-                  timer: _t.label,
-                  progress: _t.progress,
-                  running: _t.running,
-                  subjects: subs,
-                  activeId: _t.subject,
-                  preset: _t.preset,
-                  presets: FocusTimer.presets,
-                  onPreset: _setPreset,
-                  onSubject: _select,
-                  onStartPause: _startPause,
-                  onReset: _reset,
-                  onAddSubject: _addSubject,
+                child: TourSpot(
+                  'tur-timer',
+                  child: _FocusCard(
+                    timer: _t.label,
+                    progress: _t.progress,
+                    running: _t.running,
+                    subjects: subs,
+                    activeId: _t.subject,
+                    preset: _t.preset,
+                    presets: FocusTimer.presets,
+                    onPreset: _setPreset,
+                    onSubject: _select,
+                    onStartPause: _startPause,
+                    onReset: _reset,
+                    onAddSubject: _addSubject,
+                  ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: _WeekChart(minutes: last7),
+                child: TourSpot(
+                  'tur-grafik',
+                  child: _WeekChart(minutes: last7),
+                ),
               ),
               Padding(
+                key: const Key('tur-mapel'),
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
                 child: Row(
                   children: [
@@ -339,7 +347,6 @@ class _StudyPageState extends State<StudyPage> {
       },
     );
   }
-
 }
 
 // ============================================================================

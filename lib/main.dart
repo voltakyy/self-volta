@@ -13,6 +13,7 @@ import 'services/todo_notifications.dart';
 import 'services/focus_timer.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'tour/tour.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,7 @@ Future<void> main() async {
   });
   await AppState.I.load();
   await FocusTimer.I.load();
+  await Tour.I.load();
   await PrayerService.instance.restoreCity();
   final now = DateTime.now();
   if (AppState.I.calYear != now.year || AppState.I.calMonth != now.month) {

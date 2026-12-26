@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../tour/tour.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui_kit.dart';
@@ -75,25 +76,30 @@ class ChoicePlanPage extends StatelessWidget {
                 ),
                 Text('Mulai dari', style: sv(15, w: FontWeight.w800)),
                 const SizedBox(height: 8),
-                _FocusPicker(value: focus.id),
+                TourSpot('tur-fokus', child: _FocusPicker(value: focus.id)),
                 const SizedBox(height: 18),
                 Text('Durasi', style: sv(15, w: FontWeight.w800)),
                 const SizedBox(height: 8),
-                Segments<int>(
-                  value: st.choiceMinutes,
-                  items: const [
-                    (0, 'Bebas'),
-                    (15, '15 mnt'),
-                    (25, '25 mnt'),
-                    (35, '35 mnt'),
-                    (50, '50 mnt'),
-                  ],
-                  onPick: (m) => _pickMinutes(context, focus.id, m),
+                TourSpot(
+                  'tur-durasi',
+                  child: Segments<int>(
+                    value: st.choiceMinutes,
+                    items: const [
+                      (0, 'Bebas'),
+                      (15, '15 mnt'),
+                      (25, '25 mnt'),
+                      (35, '35 mnt'),
+                      (50, '50 mnt'),
+                    ],
+                    onPick: (m) => _pickMinutes(context, focus.id, m),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SectionTitle(
                   'Gerakan',
-                  note: items.length > 1 ? 'Tahan dan geser untuk mengurutkan' : null,
+                  note: items.length > 1
+                      ? 'Tahan dan geser untuk mengurutkan'
+                      : null,
                   action: st.choiceEdited(focus.id) && focus.moves.isNotEmpty
                       ? 'Kembalikan awal'
                       : null,
@@ -115,11 +121,14 @@ class ChoicePlanPage extends StatelessWidget {
                 if (items.isEmpty)
                   _Empty(onAdd: () => _add(context, focus.id, items))
                 else
-                  _MoveList(
-                    focus: focus.id,
-                    items: items,
-                    onEdit: (i) => _edit(context, focus.id, items, i),
-                    onChange: (v) => _set(focus.id, v),
+                  TourSpot(
+                    'tur-gerakan',
+                    child: _MoveList(
+                      focus: focus.id,
+                      items: items,
+                      onEdit: (i) => _edit(context, focus.id, items, i),
+                      onChange: (v) => _set(focus.id, v),
+                    ),
                   ),
                 if (items.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -369,7 +378,10 @@ class _Empty extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
     child: Column(
       children: [
-        const SizedBox(width: 130, child: MoveFigure('armcircle', animate: true)),
+        const SizedBox(
+          width: 130,
+          child: MoveFigure('armcircle', animate: true),
+        ),
         const SizedBox(height: 12),
         Text('Rencana masih kosong', style: sv(16, w: FontWeight.w800)),
         const SizedBox(height: 4),
@@ -418,7 +430,13 @@ class _StartBar extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     '$minutes menit',
-                    style: sv(20, w: FontWeight.w800, ls: -.6, h: 1.2, tab: true),
+                    style: sv(
+                      20,
+                      w: FontWeight.w800,
+                      ls: -.6,
+                      h: 1.2,
+                      tab: true,
+                    ),
                   ),
                 ),
                 Text(
@@ -592,12 +610,7 @@ class _LibrarySheetState extends State<_LibrarySheet> {
       return;
     }
     Navigator.pop(context, [
-      PlanItem(
-        customName: n,
-        customCue: _cue.text.trim(),
-        sets: 3,
-        reps: 10,
-      ),
+      PlanItem(customName: n, customCue: _cue.text.trim(), sets: 3, reps: 10),
     ]);
   }
 
@@ -657,7 +670,9 @@ class _LibrarySheetState extends State<_LibrarySheet> {
                 for (final id in _picked) PlanItem.of(id),
               ]),
         child: Text(
-          _picked.isEmpty ? 'Pilih gerakan' : 'Tambahkan ${_picked.length} gerakan',
+          _picked.isEmpty
+              ? 'Pilih gerakan'
+              : 'Tambahkan ${_picked.length} gerakan',
         ),
       ),
       children: [

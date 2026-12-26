@@ -54,6 +54,139 @@ bool mayDeleteTxn(BuildContext context, Txn t) {
   return false;
 }
 
+/// Catatan merah: ke mana uangnya berpindah.
+class MoneyNote extends StatelessWidget {
+  final String text;
+  const MoneyNote(this.text, {super.key});
+
+  static const ink = Color(0xFF96290F);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFBE6DF),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 1),
+          child: Icon(Icons.sync_alt_rounded, size: 18, color: ink),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            text,
+            style: sv(14, w: FontWeight.w700, c: ink, h: 1.4),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Penjelasan uang pegangan dengan angka pengguna sendiri.
+Future<void> showOnHandSheet(BuildContext context, {VoidCallback? onOpen}) {
+  iosTapBuzz();
+  final m = AppState.I.moneyNow;
+  Widget row(String label, int v, {bool plus = true, bool total = false}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: sv(15, w: total ? FontWeight.w800 : FontWeight.w500),
+              ),
+            ),
+            Text(
+              total ? rp(v) : '${plus ? '+' : '−'}${rp(v)}',
+              style: sv(
+                total ? 19 : 15,
+                w: FontWeight.w800,
+                c: total && v < 0 ? MoneyNote.ink : Star.ink,
+                tab: true,
+              ),
+            ),
+          ],
+        ),
+      );
+  return showSvSheet<void>(
+    context,
+    (ctx) => SheetFrame(
+      title: 'Uang pegangan',
+      footer: onOpen == null
+          ? null
+          : FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                onOpen();
+              },
+              child: const Text('Buka halaman Uang'),
+            ),
+      children: [
+        Text(
+          'Uang yang masih kamu pegang bulan ini, di dompet maupun rekening.',
+          style: sv(15, h: 1.45),
+        ),
+        const SizedBox(height: 10),
+        row('Uang bulanan', m.income),
+        if (m.received > 0) row('Pemasukan lain', m.received),
+        row('Belanja', m.spent, plus: false),
+        if (m.saved > 0)
+          row('Masuk celengan', m.saved, plus: false)
+        else if (m.saved < 0)
+          row('Diambil dari celengan', -m.saved),
+        const Divider(height: 14),
+        row('Uang pegangan', m.onHand, total: true),
+        const SizedBox(height: 10),
+        const MoneyNote(
+          'Ini saldo utama di halaman Uang. Menabung menguranginya, mengambil '
+          'dari celengan menambahnya lagi.',
+        ),
+      ],
+    ),
+  );
+}
+
+enum OverSaving { cancel, income, anyway }
+
+/// Menabung lebih besar dari uang pegangan: biasanya ada pemasukan yang
+/// belum dicatat, jadi tawarkan itu dulu.
+Future<OverSaving> askOverSaving(BuildContext context, int v) async {
+  final left = AppState.I.moneyNow.onHand;
+  if (v <= left) return OverSaving.anyway;
+  final r = await showDialog<OverSaving>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Uang pegangan tidak cukup'),
+      content: Text(
+        'Kamu mau menabung ${rp(v)}, sedangkan uang pegangan di halaman Uang '
+        '${left > 0 ? 'tinggal ${rp(left)}' : 'sudah habis'}. '
+        'Kalau uangnya dari tempat lain, catat dulu sebagai pemasukan.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, OverSaving.cancel),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, OverSaving.anyway),
+          child: const Text('Tetap tabung'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, OverSaving.income),
+          child: const Text('Catat pemasukan'),
+        ),
+      ],
+    ),
+  );
+  return r ?? OverSaving.cancel;
+}
+
 /// Hapus catatan dengan tombol Urungkan.
 Future<void> deleteTxnWithUndo(BuildContext context, Txn t) async {
   final st = AppState.I;
@@ -171,6 +304,18 @@ class _MoneyEntryState extends State<_MoneyEntry> {
       return;
     }
     if (_busy) return;
+    final today = DateTime.now();
+    if (widget.edit == null &&
+        _kind == MoneyKind.tabung &&
+        _date.year == today.year &&
+        _date.month == today.month) {
+      final go = await askOverSaving(context, v);
+      if (!mounted || go == OverSaving.cancel) return;
+      if (go == OverSaving.income) {
+        setState(() => _kind = MoneyKind.masuk);
+        return;
+      }
+    }
     _busy = true;
     final st = AppState.I;
     final e = widget.edit;
@@ -228,11 +373,7 @@ class _MoneyEntryState extends State<_MoneyEntry> {
     final now = DateTime.now();
     if (v <= 0 || widget.edit != null) return null;
     final m = AppState.I.moneyNow;
-    if (_kind == MoneyKind.tabung &&
-        _date.year == now.year &&
-        _date.month == now.month) {
-      return 'Uang pegangan jadi ${rp(m.onHand - v)}. Jatah harian tidak berubah.';
-    }
+    if (_kind == MoneyKind.tabung) return null; // dijelaskan catatan merah
     final sameMonth = _date.year == now.year && _date.month == now.month;
     if (!sameMonth) return null;
     if (_kind == MoneyKind.masuk) {
@@ -246,6 +387,17 @@ class _MoneyEntryState extends State<_MoneyEntry> {
     return left >= 0
         ? 'Sisa jatah hari ini jadi ${rp(left)}.'
         : 'Lewat jatah hari ini ${rp(-left)}.';
+  }
+
+  String _savingNote(DateTime now) {
+    if (_date.year != now.year || _date.month != now.month) {
+      return 'Diambil dari uang pegangan bulan ${BULAN_ID[_date.month]} di halaman Uang.';
+    }
+    final have = AppState.I.moneyNow.onHand, v = _value;
+    const from = 'Diambil dari uang pegangan, saldo utama di halaman Uang';
+    return v <= 0
+        ? '$from (${rp(have)}).'
+        : '$from: ${rp(have)} jadi ${rp(have - v)}.';
   }
 
   @override
@@ -377,6 +529,10 @@ class _MoneyEntryState extends State<_MoneyEntry> {
               ),
           ],
         ),
+        if (_kind == MoneyKind.tabung && !editing) ...[
+          const SizedBox(height: 16),
+          MoneyNote(_savingNote(now)),
+        ],
         if (_kind == MoneyKind.keluar) ...[
           const SizedBox(height: 18),
           Text(

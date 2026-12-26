@@ -10,6 +10,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../tour/tour.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui_kit.dart';
@@ -188,7 +189,10 @@ class _JadwalPageState extends State<JadwalPage> {
                   ),
                 ],
               ),
-              _WeekStrip(date: _date, today: _now, onPick: _go),
+              TourSpot(
+                'tur-minggu',
+                child: _WeekStrip(date: _date, today: _now, onPick: _go),
+              ),
               const SizedBox(height: 14),
               if (all.isNotEmpty) ...[
                 _Progress(
@@ -218,10 +222,13 @@ class _JadwalPageState extends State<JadwalPage> {
                 ),
               if (timed.isNotEmpty || (_isToday && view.isNotEmpty)) ...[
                 const SizedBox(height: 14),
-                _Timeline(
-                  tasks: timed,
-                  nowMin: _isToday ? _now.hour * 60 + _now.minute : null,
-                  row: _row,
+                TourSpot(
+                  'tur-garis-waktu',
+                  child: _Timeline(
+                    tasks: timed,
+                    nowMin: _isToday ? _now.hour * 60 + _now.minute : null,
+                    row: _row,
+                  ),
                 ),
               ],
               if (untimed.isNotEmpty) ...[
@@ -232,7 +239,11 @@ class _JadwalPageState extends State<JadwalPage> {
                   child: Column(
                     children: [
                       for (var i = 0; i < untimed.length; i++)
-                        _row(untimed[i], last: i == untimed.length - 1, inset: 16),
+                        _row(
+                          untimed[i],
+                          last: i == untimed.length - 1,
+                          inset: 16,
+                        ),
                     ],
                   ),
                 ),
@@ -328,8 +339,7 @@ class _WeekStrip extends StatelessWidget {
     required this.onPick,
   });
 
-  DateTime _shift(int days) =>
-      DateTime(date.year, date.month, date.day + days);
+  DateTime _shift(int days) => DateTime(date.year, date.month, date.day + days);
 
   @override
   Widget build(BuildContext context) {
@@ -546,7 +556,12 @@ class _Leftovers extends StatelessWidget {
             list.length == 1
                 ? '"${list.first.title}" belum selesai dari ${dateLabelShort(AppState.I.dateOf(list.first)).toLowerCase()}.'
                 : '${list.length} tugas belum selesai dari hari sebelumnya.',
-            style: sv(13.5, w: FontWeight.w600, c: const Color(0xFF7A3A06), h: 1.4),
+            style: sv(
+              13.5,
+              w: FontWeight.w600,
+              c: const Color(0xFF7A3A06),
+              h: 1.4,
+            ),
           ),
         ),
         TextButton(
@@ -602,7 +617,12 @@ class _Timeline extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   timeLabel(now!),
-                  style: sv(13.5, w: FontWeight.w800, c: Paper.amberInk, tab: true),
+                  style: sv(
+                    13.5,
+                    w: FontWeight.w800,
+                    c: Paper.amberInk,
+                    tab: true,
+                  ),
                 ),
               ),
             ),
@@ -625,17 +645,12 @@ class _Timeline extends StatelessWidget {
       final prev = i == 0 ? null : tasks[i - 1].timeMin;
       if (i == nextIdx) nowLine();
       // Waktu luang dihitung dari yang lebih akhir: tugas sebelumnya/sekarang.
-      final from = i == nextIdx
-          ? now!
-          : prev;
+      final from = i == nextIdx ? now! : prev;
       if (from != null && t.timeMin - from >= 90) {
         rows.add(
           Padding(
             padding: EdgeInsets.fromLTRB(gutter + 20, 3, 0, 5),
-            child: Text(
-              _gap(t.timeMin - from),
-              style: sv(12.5, c: Star.faint),
-            ),
+            child: Text(_gap(t.timeMin - from), style: sv(12.5, c: Star.faint)),
           ),
         );
       }
@@ -748,16 +763,17 @@ class _TaskRow extends StatelessWidget {
                   t.title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: sv(
-                    lead ? 17 : 15,
-                    w: FontWeight.w700,
-                    c: t.done ? Star.faint : Star.ink,
-                    h: 1.3,
-                    ls: -.2,
-                  ).copyWith(
-                    decoration: t.done ? TextDecoration.lineThrough : null,
-                    decorationColor: Star.faint,
-                  ),
+                  style:
+                      sv(
+                        lead ? 17 : 15,
+                        w: FontWeight.w700,
+                        c: t.done ? Star.faint : Star.ink,
+                        h: 1.3,
+                        ls: -.2,
+                      ).copyWith(
+                        decoration: t.done ? TextDecoration.lineThrough : null,
+                        decorationColor: Star.faint,
+                      ),
                 ),
                 if (note.isNotEmpty && !t.done)
                   Text(

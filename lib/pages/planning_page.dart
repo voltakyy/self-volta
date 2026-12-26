@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 
+import '../tour/tour.dart';
 import '../data.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -471,7 +472,7 @@ class _PlanningPageState extends State<PlanningPage> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: Segments<int>(
+                child: TourSpot('tur-tab', child: Segments<int>(
                   value: _activePlanningTab,
                   items: const [
                     (0, 'Menu'),
@@ -479,7 +480,7 @@ class _PlanningPageState extends State<PlanningPage> {
                     (2, 'Belanja'),
                   ],
                   onPick: (i) => setState(() => _activePlanningTab = i),
-                ),
+                )),
               ),
 
               // ==========================================================
@@ -503,11 +504,11 @@ class _PlanningPageState extends State<PlanningPage> {
                     // === TAB 0: MENU HARI INI (FOKUS HARIAN, CEPAT & RINGKAS) ===
                     if (_activePlanningTab == 0) ...[
                       // Strip 7 Hari Mingguan
-                      _build7DaysSelector(),
+                      TourSpot('tur-hari', child: _build7DaysSelector()),
                       const SizedBox(height: 14),
 
                       // Checklist Jadwal 4 Waktu Makan Hari Ini + Menu Kustom
-                      _buildTodayMealChecklist(
+                      TourSpot('tur-makan', child: _buildTodayMealChecklist(
                         st: st,
                         dayNumber: currentDayNumber,
                         mealsDone: mealsDone,
@@ -521,11 +522,11 @@ class _PlanningPageState extends State<PlanningPage> {
                         dinnerDone: dinnerEaten,
                         boosterDone: boosterEaten,
                         activePola: activePola,
-                      ),
+                      )),
                       const SizedBox(height: 16),
 
                       // Detail Resep Ringkas 15 Menit
-                      _buildRecipeDetailCard(activePola, dayInfo, isToday),
+                      TourSpot('tur-resep', child: _buildRecipeDetailCard(activePola, dayInfo, isToday)),
                     ],
 
                     // === TAB 1: MEJA DAPUR 48:9 & LIVE COOKING TIMER ===

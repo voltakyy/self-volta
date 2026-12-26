@@ -8,6 +8,7 @@ import '../../store.dart';
 import '../../theme.dart';
 import '../../ui_kit.dart';
 import '../../widgets.dart';
+import '../money_sheets.dart' show MoneyNote;
 
 String dateId(DateTime d) => '${d.day} ${BULAN_ID[d.month]} ${d.year}';
 
@@ -322,7 +323,7 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
       e.done
           ? '${old.label} terwujud. Selamat!'
           : _cash
-          ? '${rp(v)} kembali ke uang pegangan'
+          ? '${rp(v)} masuk lagi ke uang pegangan'
           : '${rp(v)} diambil dari celengan',
       action: SnackBarAction(
         label: 'Urungkan',
@@ -349,17 +350,16 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
         Segments<bool>(
           items: const [
             (false, 'Langsung dipakai'),
-            (true, 'Jadi uang pegangan'),
+            (true, 'Masuk uang pegangan'),
           ],
           value: _cash,
           onPick: (x) => setState(() => _cash = x),
         ),
         const SizedBox(height: 8),
-        Text(
+        MoneyNote(
           _cash
-              ? 'Uang pegangan jadi ${rp(m.onHand + (v > st.savingTotal ? 0 : v))}.'
-              : 'Tidak mengurangi budget belanja bulan ini.',
-          style: sv(13.5, c: Star.mut, h: 1.4),
+              ? 'Uangnya kembali ke saldo utama di halaman Uang: ${rp(m.onHand)}${v > 0 && v <= st.savingTotal ? ' jadi ${rp(m.onHand + v)}' : ''}.'
+              : 'Uangnya langsung habis dipakai. Saldo dan budget di halaman Uang tidak berubah.',
         ),
         const SizedBox(height: 14),
         _MoneyField(

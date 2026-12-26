@@ -62,7 +62,8 @@ DateTime? savingEta(List<SavingEntry> log, int left, DateTime now) {
 }
 
 class TabunganPage extends StatefulWidget {
-  const TabunganPage({super.key});
+  final ValueChanged<String>? onNavigate;
+  const TabunganPage({super.key, this.onNavigate});
   @override
   State<TabunganPage> createState() => _TabunganPageState();
 }
@@ -72,6 +73,11 @@ class _TabunganPageState extends State<TabunganPage> {
 
   Future<void> _deposit(int v) async {
     final st = AppState.I, before = st.savingFrac;
+    final go = await askOverSaving(context, v);
+    if (!mounted || go == OverSaving.cancel) return;
+    if (go == OverSaving.income) {
+      return showMoneyEntry(context, kind: MoneyKind.masuk, amount: v);
+    }
     final e = await st.depositSaving(v);
     if (!mounted || e == null) return;
     final after = st.savingFrac;
@@ -137,7 +143,17 @@ class _TabunganPageState extends State<TabunganPage> {
               main: true,
             )
           else
-            _Coins(quickSavings(st.goal.target), _deposit),
+            Column(
+              children: [
+                _Balance(
+                  onOpen: widget.onNavigate == null
+                      ? null
+                      : () => widget.onNavigate!('keuangan'),
+                ),
+                const SizedBox(height: 16),
+                _Coins(quickSavings(st.goal.target), _deposit),
+              ],
+            ),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -249,21 +265,19 @@ class _Stage extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 11),
-            child: IgnorePointer(
-              child: Semantics(
-                label: st.goal.isSet
-                    ? 'Celengan terisi $pct persen'
-                    : 'Celengan tanpa target',
-                child: PigBank(
-                  level: st.goal.isSet
-                      ? st.savingFrac
-                      // Tanpa target tidak ada persentase; cukup tanda ada isi.
-                      : st.savingTotal > 0
-                      ? .25
-                      : 0,
-                  width: w,
-                  coins: st.savingTotal,
-                ),
+            child: Semantics(
+              label: st.goal.isSet
+                  ? 'Celengan terisi $pct persen'
+                  : 'Celengan tanpa target',
+              child: PigBank(
+                level: st.goal.isSet
+                    ? st.savingFrac
+                    // Tanpa target tidak ada persentase; cukup tanda ada isi.
+                    : st.savingTotal > 0
+                    ? .25
+                    : 0,
+                width: w,
+                coins: st.savingTotal,
               ),
             ),
           ),
@@ -451,6 +465,84 @@ class _Steps extends StatelessWidget {
   );
 }
 
+/// Dari mana uangnya: saldo utama di halaman Uang.
+class _Balance extends StatelessWidget {
+  final VoidCallback? onOpen;
+  const _Balance({this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final v = AppState.I.moneyNow.onHand;
+    return Material(
+      key: const Key('tabung-pegangan'),
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showOnHandSheet(context, onOpen: onOpen),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Pulau.room['air'],
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Pulau.ink, width: 3),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      size: 21,
+                      color: Pulau.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Uang pegangan', style: fr(16)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            rp(v),
+                            style: fr(
+                              26,
+                              w: 700,
+                              h: 1.15,
+                              c: v < 0 ? Pulau.deepBrick : Pulau.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.help_outline_rounded,
+                    size: 24,
+                    color: Pulau.ink,
+                    semanticLabel: 'Apa itu uang pegangan?',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const MoneyNote(
+                'Saldo utama di halaman Uang. Setiap menabung, saldo ini '
+                'berkurang.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Setoran cepat berbentuk koin; makin besar nominalnya, makin besar koinnya.
 class _Coins extends StatelessWidget {
   final List<int> amounts;
@@ -459,19 +551,10 @@ class _Coins extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final free = AppState.I.moneyNow.onHand;
     return Column(
+      key: const Key('tabung-koin'),
       children: [
-        Text(
-          free > 0 ? 'Ketuk koin untuk menabung. Uang peganganmu ${rp(free)}.' : 'Uang pegangan bulan ini habis. Menabung akan membuatnya minus.',
-          textAlign: TextAlign.center,
-          style: sv(
-            14,
-            c: free > 0 ? Star.mut : Star.error,
-            w: free > 0 ? FontWeight.w500 : FontWeight.w700,
-            h: 1.4,
-          ),
-        ),
+        Text('Ketuk koin untuk menabung', style: fr(17, w: 600)),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, box) {

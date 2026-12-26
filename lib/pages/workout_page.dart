@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../tour/tour.dart';
 import '../data.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -55,14 +56,26 @@ class WorkoutPage extends StatelessWidget {
               ),
             ],
           ),
-          _WeekStrip(now: now, days: days),
+          TourSpot(
+            'tur-minggu',
+            child: _WeekStrip(now: now, days: days),
+          ),
           const SizedBox(height: 14),
           if (done.isNotEmpty)
-            _DoneHero(log: done.first, now: now, days: days)
+            TourSpot(
+              'tur-sesi',
+              child: _DoneHero(log: done.first, now: now, days: days),
+            )
           else if (plan != null)
-            _TodayHero(plan: plan, time: st.workoutReminderTimeLabel)
+            TourSpot(
+              'tur-sesi',
+              child: _TodayHero(plan: plan, time: st.workoutReminderTimeLabel),
+            )
           else
-            _RestHero(now: now, days: days),
+            TourSpot(
+              'tur-sesi',
+              child: _RestHero(now: now, days: days),
+            ),
           if (plan != null && done.isEmpty) ...[
             const SizedBox(height: 10),
             Panel(
@@ -89,7 +102,7 @@ class WorkoutPage extends StatelessWidget {
           const SizedBox(height: 18),
           const SectionTitle('Program mingguan'),
           const SizedBox(height: 4),
-          _ProgramList(days: days),
+          TourSpot('tur-program', child: _ProgramList(days: days)),
           const SizedBox(height: 18),
           const SectionTitle('Fokus satu bagian'),
           const SizedBox(height: 4),
@@ -577,7 +590,11 @@ class _SafetyNote extends StatelessWidget {
                 children: [
                   const Padding(
                     padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.check_rounded, size: 17, color: Star.star),
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 17,
+                      color: Star.star,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(t, style: sv(13.5, h: 1.45))),
