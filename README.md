@@ -3,10 +3,16 @@
 [![Flutter Version](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Architecture](https://img.shields.io/badge/Architecture-Offline--First%20Single%20State-007A78)](#arsitektur-teknis)
 [![Tests](https://img.shields.io/badge/Tests-Passing-success)](test/)
-[![Release](https://img.shields.io/badge/Release-v1.5.0-emerald)](https://github.com/voltakyy/self-volta/releases)
+[![Release](https://img.shields.io/badge/Release-v1.5.1-emerald)](https://github.com/voltakyy/self-volta/releases)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **SELF VOLTA** adalah *personal life OS* berbasis Flutter yang dirancang *offline-first*, cepat, dan bebas iklan untuk mahasiswa & anak kos: mengelola jadwal harian, pengingat sholat otomatis dengan audio adzan terpisah, anggaran bulanan, hidrasi, latihan kalistenik, hingga fokus belajar dalam satu aplikasi ringan.
+
+### Sorotan Pembaruan v1.5.1
+- **Tabungan**: celengan babi menggantikan tabungan piano. Nama, jumlah, dan tanggal target bebas diatur; uangnya bisa diambil lagi.
+- **Banner**: gambar di Profil bisa diganti dari galeri dan dipakai juga di Tabungan.
+
+Rincian: [docs/rilis-1.5.1.md](docs/rilis-1.5.1.md)
 
 ### Sorotan Pembaruan v1.5.0
 - **Dua nada sholat**: nada saat waktu sholat masuk dan nada 10 menit sebelumnya diatur terpisah dari lonceng di kartu sholat. Adzan tidak pernah dipakai untuk pengingat 10 menit.
@@ -24,7 +30,7 @@ Rincian: [docs/rilis-1.5.0.md](docs/rilis-1.5.0.md)
 1. [Manifesto & Latar Belakang Masalah](#1-manifesto--latar-belakang-masalah)
 2. [Arsitektur Teknis & Prinsip Offline-First](#2-arsitektur-teknis--prinsip-offline-first)
 3. [Modul Keuangan: Manajemen Kas & Limit Harian Dinamis](#3-modul-keuangan-manajemen-kas--limit-harian-dinamis)
-4. [Buku Kas & Alokasi Target Impian (Piano Fund)](#4-buku-kas--alokasi-target-impian-piano-fund)
+4. [Buku Kas & Alokasi Target Impian (Tabungan)](#4-buku-kas--alokasi-target-impian-tabungan)
 5. [Modul Planning Makanan: Filosofi Dapur 48:9 & Paket A–G](#5-modul-planning-makanan-filosofi-dapur-489--paket-ag)
 6. [Eksekusi Resep: Panci Listrik ([PL]) & Magic Com ([MC])](#6-eksekusi-resep-panci-listrik-pl--magic-com-mc)
 7. [Checklist Belanja Pasar & Manajemen Bahan Basah](#7-checklist-belanja-pasar--manajemen-bahan-basah)
@@ -39,7 +45,7 @@ Rincian: [docs/rilis-1.5.0.md](docs/rilis-1.5.0.md)
 16. [Sistem Alarm & Notifikasi: Background Scheduler Offline](#16-sistem-alarm--notifikasi-background-scheduler-offline)
 17. [Integritas Data: Fail-Safe Recovery & Cadangan sv_v1_bak](#17-integritas-data-fail-safe-recovery--cadangan-sv_v1_bak)
 18. [Desain Visual Editorial: Tipografi Manrope & Bento Surface](#18-desain-visual-editorial-tipografi-manrope--bento-surface)
-19. [Standar Pengujian: 444 Tes Otomatis & Audit Responsif](#19-standar-pengujian-444-tes-otomatis--audit-responsif)
+19. [Standar Pengujian: 459 Tes Otomatis & Audit Responsif](#19-standar-pengujian-459-tes-otomatis--audit-responsif)
 20. [Panduan Instalasi, Build APK, & Kontribusi](#20-panduan-instalasi-build-apk--kontribusi)
 
 ---
@@ -105,7 +111,7 @@ Dengan variabel perhitungan:
 
 ---
 
-## 4. Buku Kas & Alokasi Target Impian (Piano Fund)
+## 4. Buku Kas & Alokasi Target Impian (Tabungan)
 
 Pencatatan keuangan di SELF VOLTA tidak menuntut entri data yang melelahkan. Didesain dengan aksi cepat (*one-tap transaction modal*), anak kos dapat langsung mencatat transaksi setelah membayar makan warteg atau membeli sabun cuci.
 
@@ -121,10 +127,10 @@ class Txn {
 }
 ```
 
-### Fitur Target Impian (Piano Fund):
-Di samping biaya bertahan hidup, anak kos membutuhkan motivasi untuk menabung. SELF VOLTA mengintegrasikan kartu **Target Impian (Piano Fund)**:
-- **Konsep**: Target tabungan khusus (seperti upgrade laptop tugas akhir, sertifikasi profesi, atau instrumen musik).
-- **Mekanisme**: Setiap hari pengguna berhasil membelanjakan uang di bawah limit harian, surplus kas dapat disisihkan ke target tabungan impian (`PIANO_TARGET`).
+### Fitur Target Impian (Tabungan):
+Di samping biaya bertahan hidup, anak kos membutuhkan motivasi untuk menabung. SELF VOLTA mengintegrasikan kartu **Target Impian (Tabungan)**:
+- **Konsep**: Target tabungan khusus (seperti upgrade laptop tugas akhir, sertifikasi profesi, atau mudik).
+- **Mekanisme**: Setiap hari pengguna berhasil membelanjakan uang di bawah limit harian, surplus kas dapat disisihkan ke target tabungan impian (`SavingGoal`, jumlahnya diatur pengguna).
 - **Indikator**: Menampilkan visualisasi persentase capaian progresif, mengubah sisa uang belanja menjadi aset masa depan yang produktif.
 
 ---
@@ -363,7 +369,7 @@ Desain antarmuka SELF VOLTA dirancang dengan standar editorial profesional, meno
 
 ---
 
-## 19. Standar Pengujian: 444 Tes Otomatis & Audit Responsif
+## 19. Standar Pengujian: 459 Tes Otomatis & Audit Responsif
 
 Kualitas perangkat lunak dijamin melalui rangkaian pengujian komprehensif pada folder [test/](file:///C:/Users/Asus/self_volta/test/):
 

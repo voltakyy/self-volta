@@ -17,7 +17,7 @@ void main() {
     await st.load();
     st.todos.clear();
     st.txns.clear();
-    st.piano.clear();
+    st.savings.clear();
     st.workoutLogs.clear();
     st.studySessions = [];
     st.studySubjects = [];

@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../ui_kit.dart';
 import '../widgets.dart';
 import '../widgets/sv_avatar.dart';
+import '../widgets/sv_cover.dart';
 import 'notif_settings_sheet.dart';
 import 'prayer_notif_sheet.dart';
 import 'profile/capaian_page.dart';
@@ -49,7 +50,8 @@ class ProfilePage extends StatelessWidget {
                   icon: Icons.monitor_heart_outlined,
                   title: 'Kesehatan',
                   subtitle: 'Berat, BMI, dan kebutuhan makan',
-                  value: 'BMI ${st.bmi.toStringAsFixed(1).replaceAll('.', ',')}',
+                  value:
+                      'BMI ${st.bmi.toStringAsFixed(1).replaceAll('.', ',')}',
                   onTap: () => pushPage(context, const KesehatanPage()),
                 ),
                 NavRow(
@@ -195,22 +197,15 @@ class _Header extends StatelessWidget {
       radius: 24,
       child: Column(
         children: [
-          // Sampul berbukit; foto menindih tepi bawahnya.
+          // Foto profil menindih tepi bawah banner.
           SizedBox(
-            height: 158,
+            width: double.infinity,
             child: Stack(
               alignment: Alignment.topCenter,
               children: [
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: HillPanel(
-                    radius: 0,
-                    padding: EdgeInsets.zero,
-                    horizon: .5,
-                    child: SizedBox(height: 104, width: double.infinity),
-                  ),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 54),
+                  child: SvCover(radius: 0),
                 ),
                 Positioned(
                   bottom: 0,

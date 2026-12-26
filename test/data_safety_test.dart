@@ -51,7 +51,7 @@ void seedSampleData() {
       estimasiBiaya: 12000,
     ),
   ];
-  s.piano = [PianoDep(111, 2, 50000, '3-11-2026')];
+  s.savings = [SavingEntry(111, 50000, '3-11-2026')];
   s.combos = List.of(DEFAULT_COMBOS);
   s.workoutDone = {'a1': true, 'b2': true};
   s.activities = [
@@ -360,7 +360,7 @@ void main() {
         ),
       ];
       s.mealNotes = [MealNote(1, 3, '2026-11', 'nasi')];
-      s.piano = [PianoDep(10, 2, 50000, '3-11-2026')];
+      s.savings = [SavingEntry(10, 50000, '3-11-2026')];
       s.workoutDone = {'a1': true};
       s.eatenM = {
         '2026-11': {'3': true},
@@ -385,7 +385,7 @@ void main() {
           ).toJson(),
         ],
         'mealNotes': [MealNote(88, 4, '2026-11', 'kopi').toJson()],
-        'piano': [PianoDep(11, 2, 25000, '4-11-2026').toJson()],
+        'piano': [SavingEntry(11, 25000, '4-11-2026').toJson()],
         'workout': {'b2': true},
         'eatenM': {
           '2026-11': {'4': true},
@@ -402,7 +402,7 @@ void main() {
       expect(s.txns.length, 2, reason: 'transaksi file ikut masuk');
       expect(s.todos.length, 2, reason: 'to-do file ikut masuk');
       expect(s.mealNotes.length, 2);
-      expect(s.piano.length, 2);
+      expect(s.savings.length, 2);
       expect(s.workoutDone['a1'], isTrue, reason: 'centang app tidak hilang');
       expect(s.workoutDone['b2'], isTrue, reason: 'centang file ikut masuk');
       expect(

@@ -19,7 +19,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     st.txns.clear();
-    st.piano.clear();
+    st.savings.clear();
     st.workoutLogs.clear();
     final n = DateTime.now();
     st.calYear = n.year;
@@ -62,7 +62,7 @@ void main() {
 
     test('tabungan mengurangi pegangan tetapi bukan belanja', () async {
       final before = st.moneyNow;
-      await st.depositPiano(50000);
+      await st.depositSaving(50000);
       final after = st.moneyNow;
       expect(after.spent, before.spent);
       expect(after.allowance, before.allowance);
@@ -70,7 +70,7 @@ void main() {
       expect(after.onHand, before.onHand - 50000);
       // Menghapus catatannya ikut membatalkan setoran.
       await st.delTxn(st.txns.last.id);
-      expect(st.piano, isEmpty);
+      expect(st.savings, isEmpty);
       expect(st.moneyNow.saved, before.saved);
     });
 

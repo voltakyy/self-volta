@@ -17,7 +17,7 @@ class TxnRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sign = t.isIncome ? '+' : '−';
+    final sign = t.isPlus ? '+' : '−';
     return Dismissible(
       key: ValueKey('txn-${t.id}'),
       direction: DismissDirection.endToStart,
@@ -27,6 +27,7 @@ class TxnRow extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
+      confirmDismiss: (_) async => mayDeleteTxn(context, t),
       onDismissed: (_) => deleteTxnWithUndo(context, t),
       child: InkWell(
         onTap: () => showMoneyEntry(context, edit: t),
@@ -37,7 +38,7 @@ class TxnRow extends StatelessWidget {
               Icon(
                 moneyCatIcon(t.kat),
                 size: 20,
-                color: t.isIncome ? Star.star : Star.mut,
+                color: t.isPlus ? Star.star : Star.mut,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -64,7 +65,7 @@ class TxnRow extends StatelessWidget {
                 style: sv(
                   14.5,
                   w: FontWeight.w800,
-                  c: t.isIncome ? Star.star : Star.ink,
+                  c: t.isPlus ? Star.star : Star.ink,
                   tab: true,
                 ),
               ),

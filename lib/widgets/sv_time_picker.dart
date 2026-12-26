@@ -21,10 +21,7 @@ Future<TimeOfDay?> showSvTimePicker({
 }) {
   return showDialog<TimeOfDay>(
     context: context,
-    builder: (_) => _SvTimePickerDialog(
-      initialTime: initialTime,
-      title: title,
-    ),
+    builder: (_) => _SvTimePickerDialog(initialTime: initialTime, title: title),
   );
 }
 
@@ -32,10 +29,7 @@ class _SvTimePickerDialog extends StatefulWidget {
   final TimeOfDay initialTime;
   final String title;
 
-  const _SvTimePickerDialog({
-    required this.initialTime,
-    required this.title,
-  });
+  const _SvTimePickerDialog({required this.initialTime, required this.title});
 
   @override
   State<_SvTimePickerDialog> createState() => _SvTimePickerDialogState();
@@ -512,11 +506,7 @@ class _ClockDialPainter extends CustomPainter {
     final radius = size.width / 2;
 
     // Latar dial lembut
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..color = Star.sunken,
-    );
+    canvas.drawCircle(center, radius, Paint()..color = Star.sunken);
     canvas.drawCircle(
       center,
       radius - 0.5,
@@ -666,9 +656,7 @@ class _ClockDialPainter extends CustomPainter {
           fontFamily: 'Manrope',
           fontSize: fontSize,
           fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          color: selected
-              ? Star.onAccent
-              : (muted ? Star.mut : Star.ink),
+          color: selected ? Star.onAccent : (muted ? Star.mut : Star.ink),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -681,5 +669,7 @@ class _ClockDialPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ClockDialPainter old) =>
-      old.hour != hour || old.minute != minute || old.pickingHour != pickingHour;
+      old.hour != hour ||
+      old.minute != minute ||
+      old.pickingHour != pickingHour;
 }

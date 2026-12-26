@@ -193,7 +193,7 @@ class QuickLinks extends StatelessWidget {
   Widget build(BuildContext context) {
     const links = [
       ('booster', 'Booster', Icons.bolt_rounded),
-      ('ingin', 'Tabungan', Icons.piano_rounded),
+      ('ingin', 'Tabungan', Icons.savings_rounded),
       ('tips', 'Tips masak', Icons.soup_kitchen_rounded),
       ('panduan', 'Panduan', Icons.menu_book_rounded),
     ];

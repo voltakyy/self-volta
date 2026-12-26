@@ -17,6 +17,7 @@ import 'home/pilar.dart' show MoneyPace;
 import 'money_calc.dart';
 import 'money_day_sheet.dart';
 import 'money_sheets.dart';
+import 'tabungan/celengan.dart';
 
 class KeuanganPage extends StatefulWidget {
   final ValueChanged<String>? onNavigate;
@@ -151,7 +152,7 @@ class _KeuanganPageState extends State<KeuanganPage> {
           const SizedBox(height: 18),
           const SectionTitle('Tabungan'),
           const SizedBox(height: 4),
-          _PianoPanel(onOpen: () => widget.onNavigate?.call('ingin')),
+          _SavingPanel(onOpen: () => widget.onNavigate?.call('ingin')),
         ],
       );
     },
@@ -264,6 +265,9 @@ class _Overview extends StatelessWidget {
               const SizedBox(width: 10),
               if (m.saved > 0) ...[
                 _fact('Ditabung', rp(m.saved)),
+                const SizedBox(width: 10),
+              ] else if (m.saved < 0) ...[
+                _fact('Dari tabungan', rp(-m.saved)),
                 const SizedBox(width: 10),
               ] else ...[
                 _fact('Masuk', rp(m.received)),
@@ -677,20 +681,19 @@ class _TxnList extends StatelessWidget {
   }
 }
 
-class _PianoPanel extends StatelessWidget {
+class _SavingPanel extends StatelessWidget {
   final VoidCallback onOpen;
-  const _PianoPanel({required this.onOpen});
+  const _SavingPanel({required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
-    final got = AppState.I.pianoTotal;
-    final left = math.max(0, PIANO_TARGET - got);
+    final st = AppState.I, g = st.goal;
     return Panel(
-      key: const Key('uang-piano'),
+      key: const Key('uang-tabungan'),
       onTap: onOpen,
       child: Row(
         children: [
-          const Icon(Icons.piano_rounded, size: 26, color: Star.ink),
+          PigFigure(level: st.savingFrac, width: 74),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -699,22 +702,28 @@ class _PianoPanel extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('Piano', style: sv(15, w: FontWeight.w800)),
+                      child: Text(
+                        g.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sv(15, w: FontWeight.w800),
+                      ),
                     ),
-                    Text(
-                      '${(got / PIANO_TARGET * 100).round()}%',
-                      style: sv(14, w: FontWeight.w800, tab: true),
-                    ),
+                    if (g.isSet)
+                      Text(
+                        '${(st.savingFrac * 100).floor()}%',
+                        style: sv(14, w: FontWeight.w800, tab: true),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                ProgressLine(got / PIANO_TARGET, height: 7),
-                const SizedBox(height: 6),
+                const SizedBox(height: 3),
                 Text(
-                  left == 0
-                      ? 'Target ${rp(PIANO_TARGET)} tercapai'
-                      : '${rp(got)} terkumpul, kurang ${rp(left)}',
-                  style: sv(12.5, c: Star.mut, tab: true),
+                  !g.isSet
+                      ? '${rp(st.savingTotal)} terkumpul. Tentukan targetnya.'
+                      : st.savingReached
+                      ? 'Target ${rp(g.target)} tercapai'
+                      : '${rp(st.savingTotal)} terkumpul, kurang ${rp(st.savingLeft)}',
+                  style: sv(13, c: Star.mut, h: 1.35, tab: true),
                 ),
               ],
             ),

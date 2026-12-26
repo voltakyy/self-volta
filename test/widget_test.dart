@@ -365,7 +365,7 @@ void main() {
     await viaDrawer('Kombinasi paket', 'Belum ada paket dipilih');
     await viaDrawer('Booster berat badan', 'Catat booster hari ini');
     await viaDrawer('Tips masak cepat', 'Saat memasak');
-    await viaDrawer('Tabungan piano', 'Tabungan piano', mayRepeat: true);
+    await viaDrawer('Tabungan', 'Tabungan', mayRepeat: true);
     await viaDrawer('Panduan', 'Pilih bagian yang ingin kamu pahami.');
   });
 

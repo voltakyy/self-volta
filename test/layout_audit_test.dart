@@ -11,7 +11,7 @@ import 'package:self_volta/pages/booster_page.dart';
 import 'package:self_volta/pages/buat_page.dart';
 import 'package:self_volta/pages/choice_plan_page.dart';
 import 'package:self_volta/pages/home_page.dart';
-import 'package:self_volta/pages/ingin_page.dart';
+import 'package:self_volta/pages/tabungan_page.dart';
 import 'package:self_volta/pages/jadwal_page.dart';
 import 'package:self_volta/pages/keuangan_page.dart';
 import 'package:self_volta/pages/minggu_page.dart';
@@ -54,7 +54,7 @@ void main() {
     'Jadwal': () => JadwalPage(onNavigate: (_) {}),
     'Study': () => const StudyPage(),
     'Choice Plan': () => const ChoicePlanPage(),
-    'Ingin': () => const InginPage(),
+    'Ingin': () => const TabunganPage(),
     'Buat Kombinasi': () => const BuatPage(),
     'Minggu 1-2': () => const MingguPage(m1: true, onGo: _noop),
   };

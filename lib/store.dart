@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -21,7 +22,13 @@ class Txn {
   /// Uang yang dipindah ke tabungan: mengurangi pegangan, tetapi BUKAN
   /// belanja, jadi tidak memakan budget maupun jatah harian.
   bool get isSaving => kat == 'tabungan';
-  bool get isExpense => !isIncome && !isSaving;
+
+  /// Diambil dari celengan dan kembali ke uang pegangan.
+  bool get isWithdraw => kat == 'ambil';
+  bool get isExpense => !isIncome && !isSaving && !isWithdraw;
+
+  /// Menambah uang pegangan.
+  bool get isPlus => isIncome || isWithdraw;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -40,11 +47,19 @@ class Txn {
 
   factory Txn.fromJson(Map<String, dynamic> j) {
     final ket = j['ket'] as String? ?? '';
+    // Catatan otomatis versi lama menyebut piano.
+    final name = switch (ket) {
+      'Tabungan piano' ||
+      'Tabungan piano dari sisa' ||
+      'Setor Tabungan Piano' ||
+      'Dialihkan ke tabungan piano' => 'Tabungan',
+      _ => ket,
+    };
     final kat = j['kat'] as String? ?? 'lain';
     return Txn(
       j['id'] as int,
       j['hari'] as int? ?? 1,
-      ket,
+      name,
       j['jml'] as int? ?? 0,
       kat == 'lain' && _oldSavingNotes.contains(ket) ? 'tabungan' : kat,
       bln: j['bln'] as String? ?? '',
@@ -64,7 +79,12 @@ const kMoneyCats = <(String, String)>[
 
 String moneyCatOf(String kat) => switch (kat) {
   'makan' || 'protein' || 'sayur' || 'karbo' || 'booster' || 'bumbu' => 'makan',
-  'kos' || 'transport' || 'belajar' || 'masuk' || 'tabungan' => kat,
+  'kos' ||
+  'transport' ||
+  'belajar' ||
+  'masuk' ||
+  'tabungan' ||
+  'ambil' => kat,
   _ => 'lain',
 };
 
@@ -75,6 +95,7 @@ String moneyCatLabel(String kat) => switch (moneyCatOf(kat)) {
   'belajar' => 'Belajar',
   'masuk' => 'Pemasukan',
   'tabungan' => 'Tabungan',
+  'ambil' => 'Ambil tabungan',
   _ => 'Lainnya',
 };
 
@@ -254,26 +275,83 @@ class CustomMeal {
   );
 }
 
-class PianoDep {
-  final int id, week, amt;
+/// Satu gerakan di celengan: setoran (positif) atau pengambilan (negatif).
+class SavingEntry {
+  final int id, amt;
+
+  /// "d-m-yyyy".
   final String date;
 
-  /// Transaksi pasangannya di Keuangan (0 = setoran lama tanpa pasangan).
+  /// Transaksi pasangannya di halaman Uang. 0 = tanpa pasangan: setoran versi
+  /// lama, atau tabungan yang langsung dipakai belanja.
   final int txnId;
-  PianoDep(this.id, this.week, this.amt, this.date, {this.txnId = 0});
+  final String note;
+
+  /// Pengambilan ini menuntaskan target.
+  final bool done;
+  const SavingEntry(
+    this.id,
+    this.amt,
+    this.date, {
+    this.txnId = 0,
+    this.note = '',
+    this.done = false,
+  });
+
+  DateTime? get day {
+    final p = date.split(' ').first.split('-').map(int.tryParse).toList();
+    if (p.length != 3 || p.contains(null)) return null;
+    if (p[1]! < 1 || p[1]! > 12) return null;
+    return DateTime(p[2]!, p[1]!, p[0]!);
+  }
+
+  SavingEntry copyWith({int? amt, String? date, int? txnId, String? note}) =>
+      SavingEntry(
+        id,
+        amt ?? this.amt,
+        date ?? this.date,
+        txnId: txnId ?? this.txnId,
+        note: note ?? this.note,
+        done: done,
+      );
+
   Map<String, dynamic> toJson() => {
     'id': id,
-    'week': week,
     'amt': amt,
     'date': date,
     if (txnId != 0) 'txn': txnId,
+    if (note.isNotEmpty) 'note': note,
+    if (done) 'done': true,
   };
-  factory PianoDep.fromJson(Map<String, dynamic> j) => PianoDep(
+  factory SavingEntry.fromJson(Map<String, dynamic> j) => SavingEntry(
     j['id'] as int,
-    j['week'] as int? ?? 1,
     j['amt'] as int? ?? 0,
     j['date'] as String? ?? '',
     txnId: j['txn'] as int? ?? 0,
+    note: j['note'] as String? ?? '',
+    done: j['done'] as bool? ?? false,
+  );
+}
+
+/// Target celengan. [target] 0 = belum ditentukan, [due] boleh kosong.
+class SavingGoal {
+  final String name;
+  final int target;
+  final DateTime? due;
+  const SavingGoal({this.name = '', this.target = 0, this.due});
+
+  bool get isSet => target > 0;
+  String get label => name.isEmpty ? 'Tabungan' : name;
+
+  Map<String, dynamic> toJson() => {
+    'n': name,
+    't': target,
+    if (due != null) 'd': due!.toIso8601String().substring(0, 10),
+  };
+  factory SavingGoal.fromJson(Map<String, dynamic> j) => SavingGoal(
+    name: j['n'] as String? ?? '',
+    target: ((j['t'] as num?)?.toInt() ?? 0).clamp(0, 1000000000),
+    due: DateTime.tryParse(j['d'] as String? ?? ''),
   );
 }
 
@@ -639,6 +717,9 @@ class AppState extends ChangeNotifier {
 
   String profileName = '';
   Uint8List? avatar;
+
+  /// Banner Profil dan Tabungan (JPEG); null = gambar bawaan.
+  Uint8List? cover;
   String get displayName => profileName.isEmpty ? 'Volta Warrior' : profileName;
   List<Txn> txns = [];
   List<MealNote> mealNotes = [];
@@ -646,7 +727,8 @@ class AppState extends ChangeNotifier {
   int budget = 750000;
   int income = 900000;
   List<Combo> combos = List.of(DEFAULT_COMBOS);
-  List<PianoDep> piano = [];
+  List<SavingEntry> savings = [];
+  SavingGoal goal = const SavingGoal();
   bool bumbuStock = false;
   bool bumbuBeras = false;
   bool bumbuFin = false;
@@ -1631,6 +1713,7 @@ class AppState extends ChangeNotifier {
   /// Reset total semua data aplikasi kembali ke awal (Fresh Program Start)
   Future<void> resetAllData() async {
     await setAvatar(null);
+    await setCover(null);
     // Data saat ini disalin dulu ke `sv_v1_bak` (aturan 1.1) supaya reset
     // yang tidak disengaja masih punya cadangan.
     await flushNow();
@@ -1648,7 +1731,8 @@ class AppState extends ChangeNotifier {
     txns.clear();
     mealNotes.clear();
     customMeals.clear();
-    piano.clear();
+    savings.clear();
+    goal = const SavingGoal();
     xp = 0;
     streak = 0;
     activeDays = {};
@@ -1764,7 +1848,8 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     loadRecovery = null;
-    await _loadAvatar(p);
+    avatar = _readImage(p, avatarKey);
+    cover = _readImage(p, coverKey);
     final raw = p.getString(prefKey);
     if (raw == null) {
       // Instalasi baru: seed tugas contoh + aktifkan buku besar hari ini.
@@ -1838,7 +1923,8 @@ class AppState extends ChangeNotifier {
     mealNotes.clear();
     customMeals.clear();
     combos.clear();
-    piano.clear();
+    savings.clear();
+    goal = const SavingGoal();
     todos.clear();
     routineMarks.clear();
     xpClaimed.clear();
@@ -2023,9 +2109,17 @@ class AppState extends ChangeNotifier {
         .map((e) => Combo.fromJson(e as Map<String, dynamic>))
         .toList();
     if (combos.isEmpty) combos = List.of(DEFAULT_COMBOS);
-    piano = (j['piano'] as List? ?? [])
-        .map((e) => PianoDep.fromJson(e as Map<String, dynamic>))
+    // Kunci 'piano' dipertahankan supaya cadangan versi lama tetap terbaca.
+    savings = (j['piano'] as List? ?? [])
+        .map((e) => SavingEntry.fromJson(e as Map<String, dynamic>))
         .toList();
+    final g = j['goal'];
+    goal = g is Map
+        ? SavingGoal.fromJson(g.cast<String, dynamic>())
+        // Sebelum 1.5.1 targetnya selalu Rp1.500.000.
+        : savings.isEmpty
+        ? const SavingGoal()
+        : const SavingGoal(target: 1500000);
     final bu = (j['bumbu'] as Map<String, dynamic>?) ?? {};
     bumbuStock = bu['stock'] as bool? ?? false;
     bumbuBeras = bu['beras'] as bool? ?? false;
@@ -2094,7 +2188,8 @@ class AppState extends ChangeNotifier {
     'budget': budget,
     'income': income,
     'combos': combos.map((c) => c.toJson()).toList(),
-    'piano': piano.map((d) => d.toJson()).toList(),
+    'piano': savings.map((d) => d.toJson()).toList(),
+    'goal': goal.toJson(),
     'bumbu': {
       'stock': bumbuStock,
       'beras': bumbuBeras,
@@ -2210,6 +2305,7 @@ class AppState extends ChangeNotifier {
   String exportJson() => const JsonEncoder.withIndent('  ').convert({
     ...toJson(),
     if (avatar != null) 'avatar': base64Encode(avatar!),
+    if (cover != null) 'cover': base64Encode(cover!),
   });
 
   /// Impor data hasil ekspor. Data LAMA dicadangkan ke `sv_v1_bak`
@@ -2240,6 +2336,12 @@ class AppState extends ChangeNotifier {
       try {
         await setAvatar(base64Decode(photo));
       } catch (_) {} // foto rusak tidak menggagalkan impor data
+    }
+    final banner = j['cover'];
+    if (banner is String && banner.isNotEmpty) {
+      try {
+        await setCover(base64Decode(banner));
+      } catch (_) {}
     }
     // 3) Tulis hasil impor. `sv_v1_bak` tetap = data sebelum impor.
     await flushNow();
@@ -2283,10 +2385,14 @@ class AppState extends ChangeNotifier {
       for (final t in txns) '${t.bln}|${t.hari}|${t.ket}|${t.jml}|${t.kat}',
     };
     var nextTxnId = _maxInt(txns.map((t) => t.id)) + 1;
+    // Transaksi hasil gabung mendapat id baru; setoran celengan harus
+    // menunjuk ke id yang baru itu.
+    final moved = <int, int>{};
     for (final e in (j['txns'] as List? ?? const [])) {
       final t = Txn.fromJson(e as Map<String, dynamic>);
       final bln = t.bln.isEmpty ? selKey : t.bln;
       if (!seenTxn.add('$bln|${t.hari}|${t.ket}|${t.jml}|${t.kat}')) continue;
+      moved[t.id] = nextTxnId;
       txns.add(Txn(nextTxnId++, t.hari, t.ket, t.jml, t.kat, bln: bln));
     }
 
@@ -2310,12 +2416,18 @@ class AppState extends ChangeNotifier {
       customMeals.add(m);
     }
 
-    // ---- tabungan piano (id unik) ----
-    final pianoIds = <int>{for (final d in piano) d.id};
+    // ---- celengan (id unik) ----
+    final savingIds = <int>{for (final d in savings) d.id};
     for (final e in (j['piano'] as List? ?? const [])) {
-      final d = PianoDep.fromJson(e as Map<String, dynamic>);
-      if (!pianoIds.add(d.id)) continue;
-      piano.add(d);
+      final d = SavingEntry.fromJson(e as Map<String, dynamic>);
+      // Pasangannya sudah ada di sini = setoran yang sama.
+      if (d.txnId != 0 && !moved.containsKey(d.txnId)) continue;
+      if (!savingIds.add(d.id)) continue;
+      savings.add(d.copyWith(txnId: moved[d.txnId] ?? 0));
+    }
+    final g = j['goal'];
+    if (!goal.isSet && g is Map) {
+      goal = SavingGoal.fromJson(g.cast<String, dynamic>());
     }
 
     // ---- to-do (dedupe isi; id boleh bentrok karena dibuat ulang) ----
@@ -2575,27 +2687,37 @@ class AppState extends ChangeNotifier {
   /// centang tugas tidak ikut menulis ulang gambarnya.
   static const avatarKey = 'sv_avatar_v1';
 
-  Future<void> setAvatar(Uint8List? png) async {
+  static const coverKey = 'sv_cover_v1';
+
+  Future<bool> setAvatar(Uint8List? png) {
     avatar = png;
+    return _writeImage(avatarKey, png);
+  }
+
+  Future<bool> setCover(Uint8List? jpg) {
+    cover = jpg;
+    return _writeImage(coverKey, jpg);
+  }
+
+  Future<bool> _writeImage(String key, Uint8List? bytes) async {
     notifyListeners();
     try {
       final p = await SharedPreferences.getInstance();
-      if (png == null) {
-        await p.remove(avatarKey);
-      } else {
-        await p.setString(avatarKey, base64Encode(png));
-      }
+      return bytes == null
+          ? await p.remove(key)
+          : await p.setString(key, base64Encode(bytes));
     } catch (e) {
-      debugPrint('[AppState] foto profil gagal disimpan: $e');
+      debugPrint('[AppState] gambar $key gagal disimpan: $e');
+      return false;
     }
   }
 
-  Future<void> _loadAvatar(SharedPreferences p) async {
+  static Uint8List? _readImage(SharedPreferences p, String key) {
     try {
-      final raw = p.getString(avatarKey);
-      avatar = raw == null || raw.isEmpty ? null : base64Decode(raw);
+      final raw = p.getString(key);
+      return raw == null || raw.isEmpty ? null : base64Decode(raw);
     } catch (_) {
-      avatar = null;
+      return null;
     }
   }
 
@@ -2628,6 +2750,8 @@ class AppState extends ChangeNotifier {
         received += t.jml;
       } else if (t.isSaving) {
         saved += t.jml;
+      } else if (t.isWithdraw) {
+        saved -= t.jml;
       } else {
         spent += t.jml;
         perDay[(t.hari.clamp(1, days)) - 1] += t.jml;
@@ -2694,7 +2818,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// Ubah transaksi yang sudah tercatat. Setoran tabungan ikut menyesuaikan
-  /// nominal di target piano.
+  /// nominal, tanggal, dan catatannya di celengan.
   Future<void> updateTxn(
     int id, {
     required String ket,
@@ -2705,23 +2829,28 @@ class AppState extends ChangeNotifier {
     final i = txns.indexWhere((t) => t.id == id);
     if (i < 0) return;
     final old = txns[i];
-    final keep = old.isSaving ? old.kat : kat;
+    final keep = old.isSaving || old.isWithdraw ? old.kat : kat;
     txns[i] = Txn(id, hari, ket, jml, keep, bln: old.bln);
-    final d = piano.indexWhere((p) => p.txnId == id);
+    final d = savings.indexWhere((p) => p.txnId == id);
     if (d >= 0) {
-      final p = piano[d];
-      piano[d] = PianoDep(p.id, p.week, jml, p.date, txnId: id);
+      final ym = old.bln.split('-').map(int.parse).toList();
+      savings[d] = savings[d].copyWith(
+        amt: old.isWithdraw ? -jml : jml,
+        date: '$hari-${ym[1]}-${ym[0]}',
+        note: ket,
+      );
     }
     await flushNow();
   }
 
   /// Kembalikan transaksi yang baru dihapus (tombol Urungkan).
-  Future<void> restoreTxn(Txn t, {PianoDep? deposit}) async {
+  Future<void> restoreTxn(Txn t, {SavingEntry? deposit}) async {
     if (txns.any((x) => x.id == t.id)) return;
     txns.insert(0, t);
-    if (deposit != null) piano.add(deposit);
+    if (deposit != null) savings.add(deposit);
     if (txnsLoggedToday.contains(t)) {
-      t.isSaving ? claimXp('tabung', 20) : claimXp('catat_uang', 15);
+      if (t.isSaving) claimXp('tabung', 20);
+      if (t.isIncome || t.isExpense) claimXp('catat_uang', 15);
     }
     recalculateStreak();
     await flushNow();
@@ -2749,7 +2878,7 @@ class AppState extends ChangeNotifier {
   /// Hapus Txn + sinkronkan state yang bergantung padanya (anti ORPHAN_LATCH).
   Future<void> delTxn(int id) async {
     txns.removeWhere((t) => t.id == id);
-    piano.removeWhere((d) => d.txnId != 0 && d.txnId == id);
+    savings.removeWhere((d) => d.txnId != 0 && d.txnId == id);
     if (id == bumbuTxnId && bumbuTxnId != -1) {
       bumbuTxnId = -1;
       bumbuFin = false;
@@ -2762,12 +2891,12 @@ class AppState extends ChangeNotifier {
     }
     final left = txnsLoggedToday;
     if (!left.any((t) => t.isSaving)) _unclaimXp('tabung');
-    if (left.every((t) => t.isSaving)) _unclaimXp('catat_uang');
+    if (!left.any((t) => t.isIncome || t.isExpense)) _unclaimXp('catat_uang');
     recalculateStreak();
     await flushNow();
   }
 
-  /// Hapus catatan satu bulan saja (termasuk setoran piano pasangannya).
+  /// Hapus catatan satu bulan saja (termasuk setoran celengan pasangannya).
   Future<void> clearMonth(String bln) async {
     for (final id in [
       for (final t in txns)
@@ -2779,6 +2908,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> clearTxns() async {
     txns.clear();
+    savings.removeWhere((d) => d.txnId != 0);
     // Hapus semua = semua status pembelian ikut reset (anti ORPHAN_LATCH).
     bumbuStock = false;
     bumbuBeras = false;
@@ -2924,50 +3054,131 @@ class AppState extends ChangeNotifier {
     await save();
   }
 
-  // ---- piano ----
-  int get pianoTotal => piano.fold(0, (a, d) => a + d.amt);
+  // ---- celengan ----
+  int get _savingRaw => savings.fold(0, (a, d) => a + d.amt);
 
-  /// Setor ke target piano. Selalu tercatat juga di Keuangan sebagai
-  /// tabungan bulan ini, supaya uang pegangan ikut berkurang.
-  Future<void> depositPiano(int amt, {String note = 'Tabungan piano'}) async {
-    if (amt <= 0) return;
+  /// Isi celengan sekarang. Tidak pernah tampil minus.
+  int get savingTotal => _savingRaw < 0 ? 0 : _savingRaw;
+  int get savingLeft =>
+      goal.target > savingTotal ? goal.target - savingTotal : 0;
+  bool get savingReached => goal.isSet && savingTotal >= goal.target;
+
+  /// 0 sampai 1; 0 bila targetnya belum ditentukan.
+  double get savingFrac =>
+      goal.isSet ? (savingTotal / goal.target).clamp(0.0, 1.0) : 0;
+
+  /// Target yang sudah dituntaskan (celengan dipecahkan saat penuh).
+  int get goalsDone => savings.where((d) => d.done).length;
+
+  /// Riwayat, terbaru di atas.
+  List<SavingEntry> get savingLog => List.of(savings)
+    ..sort((a, b) {
+      final x = a.day, y = b.day;
+      final c = x == null || y == null ? 0 : y.compareTo(x);
+      return c != 0 ? c : b.id.compareTo(a.id);
+    });
+
+  /// Boleh tidaknya [entry] dihapus (atau diubah jadi [amt]) tanpa membuat isi
+  /// celengan minus karena uangnya sudah telanjur diambil.
+  bool savingAllows(SavingEntry entry, {int amt = 0}) =>
+      amt >= entry.amt || _savingRaw - entry.amt + amt >= 0;
+
+  SavingEntry? savingOfTxn(int txnId) {
+    for (final d in savings) {
+      if (d.txnId != 0 && d.txnId == txnId) return d;
+    }
+    return null;
+  }
+
+  Future<void> setGoal(SavingGoal g) async {
+    goal = g;
+    notifyListeners();
+    await flushNow();
+  }
+
+  /// Masukkan uang ke celengan. Selalu tercatat juga di halaman Uang sebagai
+  /// tabungan, supaya uang pegangan ikut berkurang.
+  Future<SavingEntry?> depositSaving(
+    int amt, {
+    String note = 'Tabungan',
+    DateTime? on,
+  }) => _moveSaving(amt, note, 'tabungan', on);
+
+  /// Ambil uang dari celengan. [toCash] = kembali ke uang pegangan; kalau
+  /// tidak, uangnya langsung dipakai dan tidak menyentuh budget belanja.
+  Future<SavingEntry?> withdrawSaving(
+    int amt, {
+    required bool toCash,
+    String note = '',
+  }) async {
+    if (amt <= 0 || amt > savingTotal) return null;
+    if (toCash) {
+      return _moveSaving(
+        amt,
+        note.isEmpty ? 'Ambil tabungan' : note,
+        'ambil',
+        null,
+      );
+    }
     final n = DateTime.now();
+    final e = SavingEntry(
+      math.max(n.millisecondsSinceEpoch, _maxInt(savings.map((d) => d.id)) + 1),
+      -amt,
+      '${n.day}-${n.month}-${n.year}',
+      note: note.isEmpty ? 'Dipakai' : note,
+      done: savingReached && amt >= goal.target,
+    );
+    savings.add(e);
+    await flushNow();
+    return e;
+  }
+
+  Future<SavingEntry?> _moveSaving(
+    int amt,
+    String note,
+    String kat,
+    DateTime? on,
+  ) async {
+    if (amt <= 0) return null;
+    final n = on ?? DateTime.now();
     final id = await addTxn(
       note,
       amt,
       hari: n.day,
-      kat: 'tabungan',
+      kat: kat,
       bln: keyOf(n.year, n.month),
     );
-    piano.add(
-      PianoDep(
-        id + 1,
-        piano.length + 1,
-        amt,
-        '${n.day}-${n.month}-${n.year}',
-        txnId: id,
-      ),
+    final e = SavingEntry(
+      math.max(id + 1, _maxInt(savings.map((d) => d.id)) + 1),
+      kat == 'ambil' ? -amt : amt,
+      '${n.day}-${n.month}-${n.year}',
+      txnId: id,
+      note: note,
     );
+    savings.add(e);
+    if (kat == 'tabungan') claimXp('tabung', 20);
     await flushNow();
+    return e;
   }
 
-  /// Sisihkan seperempat uang pegangan (Rp75.000 sampai Rp120.000).
-  Future<void> takeFromSisa() async {
-    final left = sisa;
-    if (left < 75000) return;
-    await depositPiano(
-      (left ~/ 4).clamp(75000, 120000),
-      note: 'Tabungan piano dari sisa',
-    );
+  /// Hapus satu gerakan beserta catatan uangnya. False bila isinya akan minus.
+  Future<bool> deleteSaving(int id) async {
+    final i = savings.indexWhere((d) => d.id == id);
+    if (i < 0 || !savingAllows(savings[i])) return false;
+    final d = savings[i];
+    if (d.txnId != 0 && txns.any((t) => t.id == d.txnId)) {
+      await delTxn(d.txnId);
+    } else {
+      savings.removeAt(i);
+      await flushNow();
+    }
+    return true;
   }
 
-  Future<void> delSaving(int id) async {
-    final i = piano.indexWhere((d) => d.id == id);
-    if (i < 0) return;
-    final d = piano.removeAt(i);
-    if (d.txnId != 0) txns.removeWhere((t) => t.id == d.txnId);
-    if (!txnsLoggedToday.any((t) => t.isSaving)) _unclaimXp('tabung');
-    recalculateStreak();
+  Future<void> restoreSaving(SavingEntry d, Txn? t) async {
+    if (savings.any((x) => x.id == d.id)) return;
+    if (t != null) return restoreTxn(t, deposit: d);
+    savings.add(d);
     await flushNow();
   }
 

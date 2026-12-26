@@ -18,7 +18,7 @@ IconData moneyCatIcon(String kat) => switch (moneyCatOf(kat)) {
   'transport' => Icons.two_wheeler_rounded,
   'belajar' => Icons.menu_book_rounded,
   'masuk' => Icons.south_west_rounded,
-  'tabungan' => Icons.savings_rounded,
+  'tabungan' || 'ambil' => Icons.savings_rounded,
   _ => Icons.shopping_bag_rounded,
 };
 
@@ -43,13 +43,22 @@ Future<void> showMoneyEntry(
   );
 }
 
+const kSavingBlocked =
+    'Uang setoran ini sudah diambil. Hapus dulu pengambilannya.';
+
+/// Setoran yang uangnya sudah diambil tidak boleh dihapus lebih dulu.
+bool mayDeleteTxn(BuildContext context, Txn t) {
+  final d = AppState.I.savingOfTxn(t.id);
+  if (d == null || AppState.I.savingAllows(d)) return true;
+  svToast(context, kSavingBlocked);
+  return false;
+}
+
 /// Hapus catatan dengan tombol Urungkan.
 Future<void> deleteTxnWithUndo(BuildContext context, Txn t) async {
   final st = AppState.I;
-  PianoDep? dep;
-  for (final d in st.piano) {
-    if (d.txnId == t.id) dep = d;
-  }
+  if (!mayDeleteTxn(context, t)) return;
+  final dep = st.savingOfTxn(t.id);
   await st.delTxn(t.id);
   if (!context.mounted) return;
   svToast(
@@ -106,7 +115,7 @@ class _MoneyEntryState extends State<_MoneyEntry> {
     } else {
       _kind = e.isIncome
           ? MoneyKind.masuk
-          : e.isSaving
+          : e.isSaving || e.isWithdraw
           ? MoneyKind.tabung
           : MoneyKind.keluar;
       _cat = e.isExpense ? moneyCatOf(e.kat) : 'makan';
@@ -141,9 +150,7 @@ class _MoneyEntryState extends State<_MoneyEntry> {
     final first = e == null
         ? DateTime(now.year - 2)
         : DateTime(_date.year, _date.month);
-    final last = e == null
-        ? now
-        : DateTime(_date.year, _date.month + 1, 0);
+    final last = e == null ? now : DateTime(_date.year, _date.month + 1, 0);
     final d = await showDatePicker(
       context: context,
       initialDate: _date.isAfter(last) ? last : _date,
@@ -177,13 +184,18 @@ class _MoneyEntryState extends State<_MoneyEntry> {
         : switch (_kind) {
             MoneyKind.keluar => moneyCatLabel(_cat),
             MoneyKind.masuk => 'Pemasukan',
-            MoneyKind.tabung => 'Tabungan piano',
+            MoneyKind.tabung => moneyCatLabel(e?.kat ?? 'tabungan'),
           };
     if (e != null) {
+      final d = st.savingOfTxn(e.id);
+      if (d != null && !st.savingAllows(d, amt: e.isWithdraw ? -v : v)) {
+        _busy = false;
+        setState(() => _error = 'Isi celengan akan jadi minus.');
+        return;
+      }
       await st.updateTxn(e.id, ket: note, jml: v, hari: _date.day, kat: kat);
     } else if (_kind == MoneyKind.tabung) {
-      await st.depositPiano(v, note: note);
-      st.claimXp('tabung', 20);
+      await st.depositSaving(v, note: note, on: _date);
     } else {
       await st.addTxn(
         note,
@@ -216,7 +228,9 @@ class _MoneyEntryState extends State<_MoneyEntry> {
     final now = DateTime.now();
     if (v <= 0 || widget.edit != null) return null;
     final m = AppState.I.moneyNow;
-    if (_kind == MoneyKind.tabung) {
+    if (_kind == MoneyKind.tabung &&
+        _date.year == now.year &&
+        _date.month == now.month) {
       return 'Uang pegangan jadi ${rp(m.onHand - v)}. Jatah harian tidak berubah.';
     }
     final sameMonth = _date.year == now.year && _date.month == now.month;
@@ -288,7 +302,10 @@ class _MoneyEntryState extends State<_MoneyEntry> {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text('Rp', style: sv(20, w: FontWeight.w700, c: Star.mut)),
+            Text(
+              'Rp',
+              style: sv(20, w: FontWeight.w700, c: Star.mut),
+            ),
             const SizedBox(width: 6),
             Flexible(
               child: IntrinsicWidth(
@@ -362,7 +379,10 @@ class _MoneyEntryState extends State<_MoneyEntry> {
         ),
         if (_kind == MoneyKind.keluar) ...[
           const SizedBox(height: 18),
-          Text('Untuk apa?', style: sv(13, w: FontWeight.w700, c: Star.mut)),
+          Text(
+            'Untuk apa?',
+            style: sv(13, w: FontWeight.w700, c: Star.mut),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -409,7 +429,7 @@ class _MoneyEntryState extends State<_MoneyEntry> {
             },
           ),
         ),
-        if (_kind != MoneyKind.tabung) ...[
+        ...[
           const SizedBox(height: 4),
           NavRow(
             icon: Icons.event_rounded,

@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 
 // tidak ada tulisan update); user tidak perlu melihatnya.
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.5.1';
 
 class Pola {
   final String k;
@@ -368,8 +368,6 @@ final DEFAULT_COMBOS = <Combo>[
     'F',
   ], '8 hari bervariasi, rolling mingguan.'),
 ];
-
-const PIANO_TARGET = 1500000;
 
 const JATAH_HARI = 25000;
 

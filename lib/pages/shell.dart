@@ -15,7 +15,7 @@ import '../widgets/sv_avatar.dart';
 import 'booster_page.dart';
 import 'buat_page.dart';
 import 'home_page.dart';
-import 'ingin_page.dart';
+import 'tabungan_page.dart';
 import 'jadwal_page.dart';
 import 'keuangan_page.dart';
 import 'minggu_page.dart';
@@ -579,8 +579,8 @@ class _HomeShellState extends State<HomeShell> {
         ('tips', 'Tips masak cepat', Icons.timer_outlined),
       ]),
       ('Uang', [
-        ('keuangan', 'Uang', Icons.savings_rounded),
-        ('ingin', 'Tabungan piano', Icons.piano_rounded),
+        ('keuangan', 'Uang', Icons.account_balance_wallet_rounded),
+        ('ingin', 'Tabungan', Icons.savings_rounded),
       ]),
       ('Bantuan', [
         ('panduan', 'Panduan', Icons.menu_book_rounded),
@@ -734,7 +734,7 @@ class _HomeShellState extends State<HomeShell> {
       case 'tips':
         return const TipsPage();
       case 'ingin':
-        return const InginPage();
+        return const TabunganPage();
       case 'buat':
         return const BuatPage();
       default:

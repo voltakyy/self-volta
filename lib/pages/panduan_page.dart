@@ -143,6 +143,10 @@ class PanduanPage extends StatelessWidget {
           'Ketuk foto di Profil, pilih dari galeri, lalu geser dan cubit untuk mengatur posisinya.',
         ),
         (
+          'Mengganti banner',
+          'Ketuk banner di Profil, pilih foto dari galeri, lalu atur potongannya. Halaman Tabungan memakai banner yang sama.',
+        ),
+        (
           'BMI dan kebutuhan makan',
           'Ada di Profil, menu Kesehatan. Perbarui berat dan tinggi supaya hitungannya ikut benar.',
         ),

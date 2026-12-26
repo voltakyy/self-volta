@@ -29,7 +29,7 @@ List<Badge2> achievementsOf(AppState st) {
         if (e.value && e.key.startsWith(prefix)) e.key,
   }.length;
   final sesi = st.workoutLogs.where((l) => !l.isStretch).length;
-  final piano = st.pianoTotal;
+  final half = st.goal.target ~/ 2;
   final ideal = st.bmi >= 18.5 && st.bmi < 23;
   Badge2 b(IconData i, String t, String how, int now, int goal, String unit) => (
     icon: i,
@@ -48,13 +48,14 @@ List<Badge2> achievementsOf(AppState st) {
     b(Icons.water_drop_rounded, 'Cukup minum', 'Capai target air 7 hari', days('water_'), 7, 'hari'),
     b(Icons.receipt_long_rounded, 'Melek uang', 'Catat 10 transaksi', st.txns.length, 10, 'catatan'),
     (
-      icon: Icons.piano_rounded,
-      title: 'Separuh piano',
-      how: 'Tabungan piano ${rp(PIANO_TARGET ~/ 2)}',
-      now: piano,
-      goal: PIANO_TARGET ~/ 2,
-      done: piano >= PIANO_TARGET ~/ 2,
-      progress: rp(piano),
+      icon: Icons.savings_rounded,
+      title: 'Celengan separuh',
+      how: half > 0 ? 'Tabung ${rp(half)}' : 'Isi separuh target tabungan',
+      now: st.savingTotal,
+      goal: half > 0 ? half : 1,
+      // Yang sudah pernah menuntaskan target tetap memegang lencananya.
+      done: st.goalsDone > 0 || (half > 0 && st.savingTotal >= half),
+      progress: rp(st.savingTotal),
     ),
     (
       icon: Icons.monitor_weight_rounded,

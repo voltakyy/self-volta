@@ -73,7 +73,8 @@ class RecRow extends StatelessWidget {
 
 /// Pesan batal di dalam lembar. Toast biasa tertutup oleh lembarnya.
 mixin SheetUndo<T extends StatefulWidget> on State<T> {
-  (String, VoidCallback)? _undo;
+  (String, VoidCallback?)? _undo;
+  void note(String text) => setState(() => _undo = (text, null));
   void offerUndo(String text, VoidCallback back) =>
       setState(() => _undo = (text, back));
 
@@ -92,18 +93,23 @@ mixin SheetUndo<T extends StatefulWidget> on State<T> {
               Expanded(
                 child: Text(u.$1, style: sv(14, c: Colors.white)),
               ),
-              TextButton(
-                key: const Key('lembar-urungkan'),
-                onPressed: () {
-                  iosTapBuzz();
-                  u.$2();
-                  setState(() => _undo = null);
-                },
-                child: Text(
-                  'Urungkan',
-                  style: sv(14, w: FontWeight.w800, c: const Color(0xFFF0D79A)),
+              if (u.$2 != null)
+                TextButton(
+                  key: const Key('lembar-urungkan'),
+                  onPressed: () {
+                    iosTapBuzz();
+                    u.$2!();
+                    setState(() => _undo = null);
+                  },
+                  child: Text(
+                    'Urungkan',
+                    style: sv(
+                      14,
+                      w: FontWeight.w800,
+                      c: const Color(0xFFF0D79A),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -317,19 +323,20 @@ class _MoneyTodaySheetState extends State<_MoneyTodaySheet> with SheetUndo {
                   ? '${moneyCatLabel(t.kat)}, ${clockOf(t.id)}'
                   : moneyCatLabel(t.kat),
               trailing: Text(
-                '${t.isIncome ? '+' : '−'}${rp(t.jml)}',
+                '${t.isPlus ? '+' : '−'}${rp(t.jml)}',
                 style: sv(
                   15,
                   w: FontWeight.w800,
-                  c: t.isIncome ? Star.star : Star.ink,
+                  c: t.isPlus ? Star.star : Star.ink,
                   tab: true,
                 ),
               ),
               onTap: () => showMoneyEntry(context, edit: t),
               onDelete: () {
-                PianoDep? dep;
-                for (final d in st.piano) {
-                  if (d.txnId == t.id) dep = d;
+                final dep = st.savingOfTxn(t.id);
+                if (dep != null && !st.savingAllows(dep)) {
+                  note(kSavingBlocked);
+                  return;
                 }
                 st.delTxn(t.id);
                 offerUndo(
