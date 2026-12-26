@@ -192,7 +192,7 @@ const kTours = <String, List<TourStep>>{
     TourStep(
       'tur-belanja',
       'Belanja per hari',
-      'Batang oranye melewati rata-rata aman. Ketuk batangnya untuk melihat rincian.',
+      'Pilih minggunya, lalu ketuk atau geser ke satu hari. Oranye berarti melewati garis aman.',
     ),
     TourStep(
       'uang-tabungan',

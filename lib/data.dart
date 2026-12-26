@@ -12,7 +12,7 @@ import 'package:flutter/material.dart';
 
 // tidak ada tulisan update); user tidak perlu melihatnya.
 
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.5.3';
 
 class Pola {
   final String k;
@@ -433,3 +433,17 @@ String rp(int n) {
 /// Paket menu untuk satu tanggal: Senin = A sampai Minggu = G. Satu aturan
 /// untuk Beranda, halaman Makan, dan rincian tanggal di halaman Uang.
 String paketOf(DateTime d) => 'ABCDEFG'[d.weekday - 1];
+
+/// Huruf hias Unicode (𝗦𝗮𝗿𝗮𝗽𝗮𝗻) menjadi huruf biasa untuk ditampilkan, supaya
+/// memakai huruf aplikasi dan bisa dibaca pembaca layar.
+String plainLetters(String s) => String.fromCharCodes([
+  for (final c in s.runes)
+    if (c >= 0x1D400 && c <= 0x1D6A3)
+      (c - 0x1D400) % 52 < 26
+          ? 65 + (c - 0x1D400) % 52
+          : 71 + (c - 0x1D400) % 52
+    else if (c >= 0x1D7CE && c <= 0x1D7FF)
+      48 + (c - 0x1D7CE) % 10
+    else
+      c,
+]);

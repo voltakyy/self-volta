@@ -3,10 +3,16 @@
 [![Flutter Version](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Architecture](https://img.shields.io/badge/Architecture-Offline--First%20Single%20State-007A78)](#arsitektur-teknis)
 [![Tests](https://img.shields.io/badge/Tests-Passing-success)](test/)
-[![Release](https://img.shields.io/badge/Release-v1.5.2-emerald)](https://github.com/voltakyy/self-volta/releases)
+[![Release](https://img.shields.io/badge/Release-v1.5.3-emerald)](https://github.com/voltakyy/self-volta/releases)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **SELF VOLTA** adalah *personal life OS* berbasis Flutter yang dirancang *offline-first*, cepat, dan bebas iklan untuk mahasiswa & anak kos: mengelola jadwal harian, pengingat sholat otomatis dengan audio adzan terpisah, anggaran bulanan, hidrasi, latihan kalistenik, hingga fokus belajar dalam satu aplikasi ringan.
+
+### Sorotan Pembaruan v1.5.3
+- **Pulau 3D**: kalender, segelas air, dumbel, buku dan stopwatch, serta dompet, masing-masing dengan cahaya sejuk dan cahaya menyala.
+- **Belanja per hari** kini per minggu dengan kolom selebar jari, bisa digeser, dan rinciannya menetap di bawah.
+
+Rincian: [docs/rilis-1.5.3.md](docs/rilis-1.5.3.md)
 
 ### Sorotan Pembaruan v1.5.2
 - **Tur interaktif**: tiap tombol penting disorot dan dijelaskan, bisa dilewati, dan bisa diulang dari Panduan.
@@ -52,7 +58,7 @@ Rincian: [docs/rilis-1.5.0.md](docs/rilis-1.5.0.md)
 16. [Sistem Alarm & Notifikasi: Background Scheduler Offline](#16-sistem-alarm--notifikasi-background-scheduler-offline)
 17. [Integritas Data: Fail-Safe Recovery & Cadangan sv_v1_bak](#17-integritas-data-fail-safe-recovery--cadangan-sv_v1_bak)
 18. [Desain Visual Editorial: Tipografi Manrope & Bento Surface](#18-desain-visual-editorial-tipografi-manrope--bento-surface)
-19. [Standar Pengujian: 465 Tes Otomatis & Audit Responsif](#19-standar-pengujian-465-tes-otomatis--audit-responsif)
+19. [Standar Pengujian: 472 Tes Otomatis & Audit Responsif](#19-standar-pengujian-472-tes-otomatis--audit-responsif)
 20. [Panduan Instalasi, Build APK, & Kontribusi](#20-panduan-instalasi-build-apk--kontribusi)
 
 ---
@@ -376,7 +382,7 @@ Desain antarmuka SELF VOLTA dirancang dengan standar editorial profesional, meno
 
 ---
 
-## 19. Standar Pengujian: 465 Tes Otomatis & Audit Responsif
+## 19. Standar Pengujian: 472 Tes Otomatis & Audit Responsif
 
 Kualitas perangkat lunak dijamin melalui rangkaian pengujian komprehensif pada folder [test/](file:///C:/Users/Asus/self_volta/test/):
 

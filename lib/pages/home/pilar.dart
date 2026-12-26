@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../tour/tour.dart';
+import '../../data.dart';
 import '../../services/focus_timer.dart';
 import '../../store.dart';
 import '../../theme.dart';
@@ -127,20 +128,23 @@ class _PilarHarianState extends State<PilarHarian> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             StreakStrip(now: widget.now),
-            TourSpot('tur-pulau', child: PulauScene(
-              selected: _sel,
-              lit: lit,
-              water: st.dailyWaterMl <= 0
-                  ? 0
-                  : st.waterMlToday / st.dailyWaterMl,
-              checks: total == 0
-                  ? 0
-                  : done == total
-                  ? 3
-                  : math.min(2, (done * 3 / total).ceil()),
-              beat: _timer.running ? _timer.left : -1,
-              onPick: _pick,
-            )),
+            TourSpot(
+              'tur-pulau',
+              child: PulauScene(
+                selected: _sel,
+                lit: lit,
+                water: st.dailyWaterMl <= 0
+                    ? 0
+                    : st.waterMlToday / st.dailyWaterMl,
+                checks: total == 0
+                    ? 0
+                    : done == total
+                    ? 3
+                    : math.min(2, (done * 3 / total).ceil()),
+                beat: _timer.running ? _timer.left : -1,
+                onPick: _pick,
+              ),
+            ),
             ColoredBox(
               color: Pulau.petrol,
               child: LayoutBuilder(
@@ -460,7 +464,7 @@ class _JadwalRoom extends StatelessWidget {
               line: x != shown.last || t != null,
               node: _node(context, x, 24),
               child: Text(
-                x.title,
+                plainLetters(x.title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: fr(16),
@@ -481,7 +485,7 @@ class _JadwalRoom extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          t.title,
+                          plainLetters(t.title),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: fr(23, w: 700, h: 1.15),
@@ -511,22 +515,7 @@ class _JadwalRoom extends StatelessWidget {
                   if (t.note.trim().isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: LayoutBuilder(
-                        builder: (context, box) => Text(
-                          t.note.trim(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          // Kolom sempit membuat celah antarkata menganga.
-                          textAlign:
-                              box.maxWidth /
-                                      MediaQuery.textScalerOf(context)
-                                          .scale(1) <
-                                  165
-                              ? TextAlign.left
-                              : TextAlign.justify,
-                          style: fr(14.5, w: 400, h: 1.35),
-                        ),
-                      ),
+                      child: _Note(plainLetters(t.note.trim())),
                     ),
                 ],
               ),
@@ -546,7 +535,7 @@ class _JadwalRoom extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      after.title,
+                      plainLetters(after.title),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: fr(16),
@@ -635,6 +624,39 @@ class _JadwalRoom extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// Catatan dua baris, rata kiri-kanan bila celah antarkatanya tetap wajar.
+class _Note extends StatelessWidget {
+  final String text;
+  const _Note(this.text);
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final style = fr(14.5, w: 400, h: 1.35);
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 2,
+        ellipsis: '…',
+      )..layout(maxWidth: box.maxWidth);
+      final line = tp.getLineBoundary(const TextPosition(offset: 0));
+      final gaps = ' '.allMatches(line.textInside(text).trim()).length;
+      final slack = box.maxWidth - tp.computeLineMetrics().first.width;
+      tp.dispose();
+      return Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: gaps > 0 && slack / gaps <= 5
+            ? TextAlign.justify
+            : TextAlign.left,
+        style: style,
+      );
+    },
   );
 }
 

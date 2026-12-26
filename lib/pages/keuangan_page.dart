@@ -18,6 +18,7 @@ import 'home/pilar.dart' show MoneyPace;
 import 'money_calc.dart';
 import 'money_day_sheet.dart';
 import 'money_sheets.dart';
+import 'money_week_chart.dart';
 import 'tabungan/celengan.dart';
 
 class KeuanganPage extends StatefulWidget {
@@ -98,7 +99,7 @@ class _KeuanganPageState extends State<KeuanganPage> {
           SectionTitle(
             'Belanja per hari',
             note: m.budget > 0
-                ? 'Rata-rata aman ${rp(m.evenDaily)} sehari'
+                ? 'Garis putus-putus: rata-rata aman ${rp(m.evenDaily)}'
                 : null,
           ),
           const SizedBox(height: 8),
@@ -113,7 +114,7 @@ class _KeuanganPageState extends State<KeuanganPage> {
                   onPick: (v) => setState(() => _calendar = v),
                 ),
                 const SizedBox(height: 14),
-                _calendar ? _Calendar(m: m) : _DayChart(m: m),
+                _calendar ? _Calendar(m: m) : MoneyWeekChart(m: m),
               ],
             ),
           ),
@@ -354,114 +355,6 @@ class _Actions extends StatelessWidget {
         btn(MoneyKind.masuk, 'Masuk', Icons.south_west_rounded),
         const SizedBox(width: 8),
         btn(MoneyKind.tabung, 'Tabung', Icons.savings_outlined),
-      ],
-    );
-  }
-}
-
-/// Batang per tanggal dengan garis rata-rata aman. Satu tagihan besar (kos,
-/// listrik) dipotong di puncak supaya hari lain tetap terbaca.
-class _DayChart extends StatelessWidget {
-  final MoneyMonth m;
-  const _DayChart({required this.m});
-
-  @override
-  Widget build(BuildContext context) {
-    final base = m.evenDaily;
-    final peak = m.perDay.fold<int>(0, math.max);
-    if (peak == 0) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 34),
-        child: Text(
-          'Grafik muncul setelah ada belanja yang dicatat.',
-          textAlign: TextAlign.center,
-          style: sv(13.5, c: Star.mut, h: 1.4),
-        ),
-      );
-    }
-    final top = base > 0 ? math.min(peak, base * 3) : peak;
-    final scaleMax = math.max(top, base).toDouble() * 1.05;
-    const h = 120.0;
-    return Column(
-      children: [
-        SizedBox(
-          height: h,
-          child: Stack(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < m.days; i++)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        label: 'Tanggal ${i + 1}, ${rp(m.perDay[i])}',
-                        child: GestureDetector(
-                          key: Key('batang-${i + 1}'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => showMoneyDay(context, i + 1),
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 1),
-                              height: m.perDay[i] == 0
-                                  ? 3
-                                  : math.max(
-                                      6,
-                                      h * math.min(m.perDay[i], top) / scaleMax,
-                                    ),
-                              decoration: BoxDecoration(
-                                color: m.perDay[i] == 0
-                                    ? Star.fillStrong
-                                    : base > 0 && m.perDay[i] > base
-                                    ? Star.workoutBright
-                                    : Star.star,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              if (base > 0)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: h * base / scaleMax,
-                  child: IgnorePointer(
-                    child: Container(
-                      height: 1.5,
-                      color: Star.ink.withValues(alpha: .45),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            for (final d in ['1', '${m.days ~/ 2}', '${m.days}'])
-              Expanded(
-                child: Text(
-                  d,
-                  textAlign: d == '1'
-                      ? TextAlign.left
-                      : d == '${m.days}'
-                      ? TextAlign.right
-                      : TextAlign.center,
-                  style: sv(12, c: Star.mut, tab: true),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Oranye berarti di atas rata-rata aman. Ketuk batang untuk rinciannya.',
-          style: sv(12, c: Star.mut, h: 1.4),
-        ),
       ],
     );
   }
