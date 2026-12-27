@@ -458,7 +458,7 @@ class _MoneyEntryState extends State<_MoneyEntry> {
               'Rp',
               style: sv(20, w: FontWeight.w700, c: Star.mut),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Flexible(
               child: IntrinsicWidth(
                 child: TextField(
@@ -523,54 +523,66 @@ class _MoneyEntryState extends State<_MoneyEntry> {
                 label: Text('+${n ~/ 1000} rb'),
                 onPressed: () => _add(n),
                 backgroundColor: Star.fill,
-                side: BorderSide.none,
+                side: const BorderSide(color: Star.lineSoft),
                 shape: const StadiumBorder(),
                 labelStyle: sv(13, w: FontWeight.w700),
               ),
           ],
         ),
-        if (_kind == MoneyKind.tabung && !editing) ...[
-          const SizedBox(height: 16),
-          MoneyNote(_savingNote(now)),
-        ],
-        if (_kind == MoneyKind.keluar) ...[
-          const SizedBox(height: 18),
-          Text(
-            'Untuk apa?',
-            style: sv(13, w: FontWeight.w700, c: Star.mut),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (k, label) in kMoneyCats)
-                ChoiceChip(
-                  avatar: Icon(
-                    moneyCatIcon(k),
-                    size: 17,
-                    color: _cat == k ? Star.onAccent : Star.mut,
+        SegmentReveal(
+          child: KeyedSubtree(
+            key: ValueKey<String>('sheet-${_kind.name}-$editing'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_kind == MoneyKind.tabung && !editing) ...[
+                  const SizedBox(height: 16),
+                  MoneyNote(_savingNote(now)),
+                ],
+                if (_kind == MoneyKind.keluar) ...[
+                  const SizedBox(height: 18),
+                  Text(
+                    'Untuk apa?',
+                    style: sv(13, w: FontWeight.w700, c: Star.mut),
                   ),
-                  label: Text(label),
-                  selected: _cat == k,
-                  showCheckmark: false,
-                  onSelected: (_) {
-                    iosTapBuzz();
-                    setState(() => _cat = k);
-                  },
-                  selectedColor: Star.ink,
-                  backgroundColor: Star.surface,
-                  side: BorderSide(color: _cat == k ? Star.ink : Star.line),
-                  shape: const StadiumBorder(),
-                  labelStyle: sv(
-                    13,
-                    w: FontWeight.w700,
-                    c: _cat == k ? Star.onAccent : Star.ink,
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (k, label) in kMoneyCats)
+                        ChoiceChip(
+                          avatar: Icon(
+                            moneyCatIcon(k),
+                            size: 17,
+                            color: _cat == k ? Star.onAccent : Star.mut,
+                          ),
+                          label: Text(label),
+                          selected: _cat == k,
+                          showCheckmark: false,
+                          onSelected: (_) {
+                            iosTapBuzz();
+                            setState(() => _cat = k);
+                          },
+                          selectedColor: Star.ink,
+                          backgroundColor: Star.surface,
+                          side: BorderSide(
+                            color: _cat == k ? Star.ink : Star.line,
+                          ),
+                          shape: const StadiumBorder(),
+                          labelStyle: sv(
+                            13,
+                            w: FontWeight.w700,
+                            c: _cat == k ? Star.onAccent : Star.ink,
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-            ],
+                ],
+              ],
+            ),
           ),
-        ],
+        ),
         const SizedBox(height: 16),
         TextField(
           controller: _note,
