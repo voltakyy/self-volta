@@ -108,6 +108,50 @@ class AlarmAudio {
     } catch (_) {}
   }
 
+  /// Putar suara koin jatuh ("cling → krrrrr") di celengan.
+  static Future<void> playCoinDrop() => playSfx('coin_drop');
+
+  /// Putar suara hapus saat user menghapus item apa pun di aplikasi.
+  static Future<void> playDelete() => playSfx('sfx_delete');
+
+  /// Putar efek suara UI singkat dari `res/raw` (`sfx_ck`, `sfx_home`, `coin_drop`, `sfx_delete`).
+  static Future<void> playSfx(String name) async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('playSfx', {'name': name});
+    } catch (_) {}
+  }
+
+  /// Putar musik latar santai (BGM) secara looping; kosong = bawaan `bgm_default.wav`.
+  static Future<void> startBgm({
+    String customUri = '',
+    double volume = 0.25,
+  }) async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('startBgm', {
+        'uri': customUri,
+        'volume': volume.clamp(0.0, 1.0),
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> stopBgm() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('stopBgm');
+    } catch (_) {}
+  }
+
+  static Future<void> setBgmVolume(double volume) async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('setBgmVolume', {
+        'volume': volume.clamp(0.0, 1.0),
+      });
+    } catch (_) {}
+  }
+
   /// Buka pemilih file audio milik user (MP3/WAV/M4A), salin ke app & MediaStore.
   ///
   /// [slot] memisahkan file per kegunaan ('' = To-Do, 'sholat', 'h10') supaya
