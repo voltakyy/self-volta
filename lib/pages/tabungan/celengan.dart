@@ -271,8 +271,31 @@ class _PigPainter extends CustomPainter {
       ..drawPath(_body, fill..color = _glass)
       ..save()
       ..clipPath(_body);
-    if (level > 0)
+    // Koin jatuh dari lubang atas ke dasar tumpukan di dalam perut kaca.
+    if (d >= .34 && d < .74) {
+      final f = ((d - .34) / .40).clamp(0.0, 1.0);
+      final ease = f * f;
+      final pileTop = (180 - 134 * level).clamp(62.0, 174.0);
+      final cy = 48.0 + (pileTop - 48.0) * ease;
+      final cx = 103.0 + math.sin(f * math.pi * 2.5) * 4.0 * (1 - f);
+      c
+        ..save()
+        ..translate(cx, cy)
+        ..rotate(.45 * math.sin(f * 6));
+      final innerR = Rect.fromCenter(
+        center: Offset.zero,
+        width: 24 * (.45 + .55 * math.cos(f * math.pi * 2.5).abs()),
+        height: 22,
+      );
+      c
+        ..drawOval(innerR, fill..color = const Color(0xFFF5C856))
+        ..drawOval(innerR, ink..strokeWidth = 2.6)
+        ..restore();
+      ink.strokeWidth = 4.2;
+    }
+    if (level > 0) {
       _coins(c, hop + (sh < 1 ? math.sin(sh * math.pi) * .7 : 0), wob);
+    }
     // Sisi bawah lebih gelap supaya perutnya terasa bulat.
     c
       ..drawPath(
@@ -308,8 +331,8 @@ class _PigPainter extends CustomPainter {
 
     _drawHead(c, fill, ink, shape, look.toDouble(), breath, wob, hop);
 
-    if (d < .42) {
-      final f = d / .42, y = -34 + 78 * f * f;
+    if (d < .36) {
+      final f = d / .36, y = -38 + 86 * f * f;
       c
         ..save()
         ..clipRect(const Rect.fromLTWH(60, -90, 90, 138))
