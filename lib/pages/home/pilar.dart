@@ -50,12 +50,24 @@ class PilarHarian extends StatefulWidget {
   State<PilarHarian> createState() => _PilarHarianState();
 }
 
-class _PilarHarianState extends State<PilarHarian> {
+class _PilarHarianState extends State<PilarHarian>
+    with TickerProviderStateMixin {
   final _timer = FocusTimer.I;
   late int _seen = _timer.finished;
   late String _sel = _timer.started
       ? 'fokus'
       : _firstDark(pillarsLit(AppState.I)) ?? 'jadwal';
+  late final _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 680),
+  );
+  late final _roomEnter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  Timer? _enterDelay;
+  Timer? _roomDelay;
+  bool _entered = false;
 
   static String? _firstDark(Map<String, bool> lit) {
     for (final id in Pulau.order) {
@@ -71,7 +83,32 @@ class _PilarHarianState extends State<PilarHarian> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_entered) return;
+    _entered = true;
+    if (_still(context)) {
+      _enter.value = 1;
+      _roomEnter.value = 1;
+      return;
+    }
+    // Tunggu 0,5 detik agar hero Sholat & Cuaca terlihat duluan, lalu
+    // kartu Pilar Harian naik dari bawah seperti tikar dan sedikit terjedot.
+    _enterDelay = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) _enter.forward(from: 0);
+    });
+    // Box isi (Jadwal/Air/...) & tulisannya muncul belakangan setelah 5 barang selesai.
+    _roomDelay = Timer(const Duration(milliseconds: 1920), () {
+      if (mounted) _roomEnter.forward(from: 0);
+    });
+  }
+
+  @override
   void dispose() {
+    _enterDelay?.cancel();
+    _roomDelay?.cancel();
+    _enter.dispose();
+    _roomEnter.dispose();
     _timer.removeListener(_onTimer);
     super.dispose();
   }
@@ -120,10 +157,30 @@ class _PilarHarianState extends State<PilarHarian> {
       'uang' => _UangRoom(widget.onNavigate),
       _ => _JadwalRoom(widget.now, widget.tasks, next, widget.onNavigate),
     };
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(36),
-      child: Material(
-        color: Pulau.night,
+    final sky = PulauSkyTheme.of(widget.now);
+    return AnimatedBuilder(
+      animation: _enter,
+      builder: (context, child) {
+        final v = _enter.value;
+        // Naik dari bawah (+96px) -> lewat atas (-14px, efek kejeduk) -> balik pas (0px).
+        final double dy;
+        if (v < 0.72) {
+          final u = Curves.easeOutCubic.transform(v / 0.72);
+          dy = 96.0 - 110.0 * u; // 96 -> -14
+        } else {
+          final u = Curves.easeInOutCubic.transform((v - 0.72) / 0.28);
+          dy = -14.0 + 14.0 * u; // -14 -> 0
+        }
+        final alpha = (v * 3.0).clamp(0.0, 1.0);
+        return Opacity(
+          opacity: alpha,
+          child: Transform.translate(offset: Offset(0, dy), child: child),
+        );
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: Material(
+        color: sky.top,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -131,6 +188,7 @@ class _PilarHarianState extends State<PilarHarian> {
             TourSpot(
               'tur-pulau',
               child: PulauScene(
+                now: widget.now,
                 selected: _sel,
                 lit: lit,
                 water: st.dailyWaterMl <= 0
@@ -146,41 +204,78 @@ class _PilarHarianState extends State<PilarHarian> {
               ),
             ),
             ColoredBox(
-              color: Pulau.petrol,
+              color: sky.nearHill,
               child: LayoutBuilder(
                 builder: (context, box) {
                   final k = box.maxWidth / 390;
                   return Stack(
                     children: [
+                      // Tebing tanah & batu pulau menyatu (tanpa garis sambungan kaku)
+                      // mengisi bagian tengah selama animasi masuk & membingkai bawah kartu.
                       Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 14,
-                        height: 96 * k,
-                        child: const CustomPaint(painter: RockPainter()),
+                        left: 18 * k,
+                        right: 17 * k,
+                        top: 0,
+                        bottom: 10,
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _IslandEarthPainter(cliffH: 52 * k),
+                          ),
+                        ),
                       ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           18 * k,
                           0,
                           17 * k,
-                          14 + 66 * k,
+                          16 + 44 * k,
                         ),
                         // Naik satu piksel: tanpa celah tipis di sambungan tab.
-                        child: AnimatedContainer(
+                        child: AnimatedBuilder(
+                          animation: _roomEnter,
+                          builder: (_, child) {
+                            final r = Curves.easeOutCubic.transform(
+                              _roomEnter.value,
+                            );
+                            return Opacity(
+                              opacity: r,
+                              child: Transform.translate(
+                                offset: Offset(0, (1.0 - r) * 18),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: AnimatedContainer(
                           transform: Matrix4.translationValues(0, -1, 0),
                           duration: Duration(
                             milliseconds: _still(context) ? 0 : 220,
                           ),
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
-                            color: Pulau.room[_sel],
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(46),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Pulau.room[_sel] ?? const Color(0xFFEDF4FD),
+                                Pulau.roomBottom[_sel] ??
+                                    const Color(0xFFDCEAFF),
+                              ],
                             ),
-                          ),
-                          foregroundDecoration: const ShapeDecoration(
-                            shape: _SoilEdge(),
+                            borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(34),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Pulau.soilDark.withValues(alpha: 0.35),
+                                offset: const Offset(0, 4),
+                                blurRadius: 0,
+                              ),
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                offset: const Offset(0, 10),
+                                blurRadius: 18,
+                              ),
+                            ],
                           ),
                           child: AnimatedSize(
                             duration: Duration(
@@ -189,14 +284,14 @@ class _PilarHarianState extends State<PilarHarian> {
                             curve: Curves.easeOutCubic,
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 296),
+                              constraints: const BoxConstraints(minHeight: 280),
                               child: Padding(
                                 key: ValueKey(_sel),
                                 padding: const EdgeInsets.fromLTRB(
-                                  24,
+                                  20,
                                   16,
+                                  20,
                                   24,
-                                  28,
                                 ),
                                 child: room,
                               ),
@@ -204,6 +299,7 @@ class _PilarHarianState extends State<PilarHarian> {
                           ),
                         ),
                       ),
+                    ),
                     ],
                   );
                 },
@@ -212,56 +308,9 @@ class _PilarHarianState extends State<PilarHarian> {
           ],
         ),
       ),
+    ),
     );
   }
-}
-
-/// Dinding tanah: kiri, kanan, dan bawah saja, atasnya menyatu dengan rumput.
-class _SoilEdge extends ShapeBorder {
-  const _SoilEdge();
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      getOuterPath(rect);
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRRect(
-        RRect.fromRectAndCorners(
-          rect,
-          bottomLeft: const Radius.circular(46),
-          bottomRight: const Radius.circular(46),
-        ),
-      );
-  @override
-  void paint(Canvas canvas, Rect r, {TextDirection? textDirection}) {
-    const w = 9.0, q = 46.0 - w / 2;
-    final l = r.left + w / 2, t = r.right - w / 2, b = r.bottom - w / 2;
-    canvas.drawPath(
-      Path()
-        ..moveTo(l, r.top)
-        ..lineTo(l, b - q)
-        ..arcToPoint(
-          Offset(l + q, b),
-          radius: const Radius.circular(q),
-          clockwise: false,
-        )
-        ..lineTo(t - q, b)
-        ..arcToPoint(
-          Offset(t, b - q),
-          radius: const Radius.circular(q),
-          clockwise: false,
-        )
-        ..lineTo(t, r.top),
-      Paint()
-        ..color = Pulau.soil
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w,
-    );
-  }
-
-  @override
-  ShapeBorder scale(double t) => this;
 }
 
 // ------------------------------------------------------------------ tombol
@@ -1415,4 +1464,176 @@ class MoneyPace extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Tebing tanah berlapis yang menyatu mulus menjadi puncak batu bawah pulau.
+class _IslandEarthPainter extends CustomPainter {
+  final double cliffH;
+  const _IslandEarthPainter({required this.cliffH});
+
+  @override
+  void paint(Canvas c, Size s) {
+    final w = s.width;
+    final h = s.height;
+    final base = (h - cliffH).clamp(h * 0.55, h);
+
+    // 1. Siluet tunggal menyatu: tebing samping menyempit alami ke puncak batu bawah.
+    final silhouette = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w * 0.98, base * 0.62)
+      ..lineTo(w * 0.91, base + cliffH * 0.14)
+      ..lineTo(w * 0.77, base + cliffH * 0.68)
+      ..lineTo(w * 0.64, base + cliffH * 0.34)
+      ..lineTo(w * 0.50, base + cliffH * 0.96)
+      ..lineTo(w * 0.36, base + cliffH * 0.38)
+      ..lineTo(w * 0.22, base + cliffH * 0.72)
+      ..lineTo(w * 0.09, base + cliffH * 0.16)
+      ..lineTo(w * 0.02, base * 0.62)
+      ..close();
+
+    c
+      ..save()
+      ..clipPath(silhouette)
+      ..drawRect(
+        Offset.zero & s,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.0, 0.28, 0.66, 0.86, 1.0],
+            colors: [
+              Color(0xFF7D5333),
+              Color(0xFF603E26),
+              Color(0xFF472E1E),
+              Color(0xFF392B26),
+              Color(0xFF281F1D),
+            ],
+          ).createShader(Offset.zero & s),
+      );
+
+    // 2. Bibir bayangan tipis di bawah rumput (tanpa garis kotak kaku).
+    c.drawPath(
+      Path()
+        ..moveTo(0, 0)
+        ..lineTo(w, 0)
+        ..lineTo(w, 12)
+        ..quadraticBezierTo(w * 0.74, 22, w * 0.52, 14)
+        ..quadraticBezierTo(w * 0.26, 7, 0, 16)
+        ..close(),
+      Paint()..color = const Color(0x452A1508),
+    );
+
+    // 3. Lapisan tanah sedimen bergelombang halus (strata bumi).
+    c.drawPath(
+      Path()
+        ..moveTo(0, base * 0.34)
+        ..quadraticBezierTo(w * 0.28, base * 0.26, w * 0.56, base * 0.36)
+        ..quadraticBezierTo(w * 0.82, base * 0.44, w, base * 0.32)
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close(),
+      Paint()..color = const Color(0x2E201109),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(0, base * 0.68)
+        ..quadraticBezierTo(w * 0.34, base * 0.78, w * 0.68, base * 0.65)
+        ..quadraticBezierTo(w * 0.86, base * 0.58, w, base * 0.68)
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close(),
+      Paint()..color = const Color(0x3D170C07),
+    );
+
+    // 4. Faset tebing kiri-kanan & pahatan 3D puncak batu bawah (menyatu tanpa seam).
+    void poly(List<Offset> pts, Color color) => c.drawPath(
+      Path()..addPolygon(pts, true),
+      Paint()..color = color,
+    );
+
+    // Bevel cahaya lembut di tepi kiri tebing & bayangan kanan
+    poly(
+      [Offset(0, 0), Offset(w * 0.13, base * 0.52), Offset(w * 0.09, base), Offset(0, base)],
+      const Color(0x1EF5CCA6),
+    );
+    poly(
+      [Offset(w, 0), Offset(w * 0.87, base * 0.52), Offset(w * 0.91, base), Offset(w, base)],
+      const Color(0x2E140A05),
+    );
+
+    // Faset kanan tiap puncak batu bawah (kedalaman 3D low-poly yang selaras)
+    poly(
+      [
+        Offset(w * 0.22, base + cliffH * 0.72),
+        Offset(w * 0.25, base + cliffH * 0.16),
+        Offset(w * 0.36, base + cliffH * 0.38),
+      ],
+      const Color(0x55181110),
+    );
+    poly(
+      [
+        Offset(w * 0.50, base + cliffH * 0.96),
+        Offset(w * 0.53, base + cliffH * 0.18),
+        Offset(w * 0.64, base + cliffH * 0.34),
+      ],
+      const Color(0x5C150F0E),
+    );
+    poly(
+      [
+        Offset(w * 0.77, base + cliffH * 0.68),
+        Offset(w * 0.79, base + cliffH * 0.12),
+        Offset(w * 0.91, base + cliffH * 0.14),
+      ],
+      const Color(0x55181110),
+    );
+    // Faset cahaya hangat di sisi kiri puncak utama
+    poly(
+      [
+        Offset(w * 0.36, base + cliffH * 0.38),
+        Offset(w * 0.50, base + cliffH * 0.96),
+        Offset(w * 0.53, base + cliffH * 0.18),
+      ],
+      const Color(0x1CFFE0BD),
+    );
+
+    // 5. Kerikil alami & butir kuarsa di tengah tanah.
+    for (final (fx, fy, rx, ry, col) in const [
+      (0.18, 0.22, 10.0, 5.5, Color(0x52B08A6B)),
+      (0.30, 0.43, 14.0, 7.5, Color(0x488E6A4E)),
+      (0.49, 0.27, 8.0, 4.5, Color(0x4FB89375)),
+      (0.66, 0.50, 15.0, 8.5, Color(0x4A7E5D42)),
+      (0.81, 0.34, 11.0, 6.0, Color(0x509C795C)),
+      (0.37, 0.72, 12.0, 7.0, Color(0x4E6E523E)),
+      (0.71, 0.76, 11.0, 6.0, Color(0x4C785B45)),
+      (0.55, 0.60, 5.5, 3.8, Color(0x64DDB664)),
+      (0.24, 0.59, 4.8, 3.2, Color(0x58DDB664)),
+    ]) {
+      c.drawOval(
+        Rect.fromCenter(
+          center: Offset(w * fx, base * fy),
+          width: rx * 2,
+          height: ry * 2,
+        ),
+        Paint()..color = col,
+      );
+    }
+    c.restore();
+
+    // 6. Serpihan batu kecil melayang tepat di bawah tebing pulau.
+    for (final (fx, fy, r, col) in const [
+      (0.33, 0.84, 3.2, Color(0xCC4A362C)),
+      (0.59, 0.88, 2.6, Color(0xCC3A2A22)),
+      (0.72, 0.78, 2.4, Color(0xB84A362C)),
+    ]) {
+      c.drawCircle(
+        Offset(w * fx, base + cliffH * fy),
+        r,
+        Paint()..color = col,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IslandEarthPainter old) => old.cliffH != cliffH;
 }
