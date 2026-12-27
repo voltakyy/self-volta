@@ -38,6 +38,8 @@ class MainActivity : FlutterActivity() {
     private val channelName = "selfvolta/alarm"
     private var methodChannel: MethodChannel? = null
     private var player: MediaPlayer? = null
+    private var bgmPlayer: MediaPlayer? = null
+    private var bgmKey: String = ""
     private var wakeLock: PowerManager.WakeLock? = null
     private var pendingPick: MethodChannel.Result? = null
     private var pendingPickSlot: String = ""
@@ -92,6 +94,30 @@ class MainActivity : FlutterActivity() {
                 "stop" -> {
                     stopAlarm()
                     AlarmService.stop(this)
+                    result.success(null)
+                }
+                "playCoinDrop" -> {
+                    playCoinDrop()
+                    result.success(null)
+                }
+                "playSfx" -> {
+                    val name = call.argument<String>("name") ?: ""
+                    playSfx(name)
+                    result.success(null)
+                }
+                "startBgm" -> {
+                    val uri = call.argument<String>("uri") ?: ""
+                    val vol = (call.argument<Double>("volume") ?: 0.25).toFloat().coerceIn(0f, 1f)
+                    startBgm(uri, vol)
+                    result.success(null)
+                }
+                "stopBgm" -> {
+                    stopBgm()
+                    result.success(null)
+                }
+                "setBgmVolume" -> {
+                    val vol = (call.argument<Double>("volume") ?: 0.25).toFloat().coerceIn(0f, 1f)
+                    bgmPlayer?.setVolume(vol, vol)
                     result.success(null)
                 }
                 "previewUri" -> {
@@ -631,6 +657,81 @@ class MainActivity : FlutterActivity() {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
     }
 
+    private fun startBgm(customUri: String, volume: Float) {
+        val key = customUri.ifBlank { "__default__" }
+        if (bgmPlayer != null && bgmKey == key) {
+            try {
+                bgmPlayer?.setVolume(volume, volume)
+                if (bgmPlayer?.isPlaying != true) bgmPlayer?.start()
+                return
+            } catch (_: Exception) {}
+        }
+        stopBgm()
+        try {
+            val mp = if (customUri.isNotBlank()) {
+                MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    setDataSource(this@MainActivity, Uri.parse(customUri))
+                    isLooping = true
+                    setVolume(volume, volume)
+                    prepare()
+                }
+            } else {
+                // TODO(release): Ganti res/raw/bgm_default.mp3 sebelum rilis publik!
+                // Sumber sementara: https://youtu.be/CHKfXKt4H5k (cek hak cipta).
+                MediaPlayer.create(this, R.raw.bgm_default)?.apply {
+                    isLooping = true
+                    setVolume(volume, volume)
+                }
+            } ?: return
+            bgmPlayer = mp
+            bgmKey = key
+            mp.start()
+        } catch (_: Exception) {
+            stopBgm()
+        }
+    }
+
+    private fun stopBgm() {
+        try { bgmPlayer?.stop() } catch (_: Exception) {}
+        try { bgmPlayer?.release() } catch (_: Exception) {}
+        bgmPlayer = null
+        bgmKey = ""
+    }
+
+    private fun playCoinDrop() = playSfx("coin_drop")
+
+    private fun playSfx(name: String) {
+        val resId = when (name) {
+            "coin_drop" -> R.raw.coin_drop
+            "sfx_ck" -> R.raw.sfx_ck
+            "sfx_home" -> R.raw.sfx_home
+            "sfx_delete" -> R.raw.sfx_delete
+            "sfx_intro_v" -> R.raw.sfx_intro_v
+            "sfx_intro_bolt" -> R.raw.sfx_intro_bolt
+            "sfx_intro_curtain" -> R.raw.sfx_intro_curtain
+            else -> return
+        }
+        try {
+            val mp = MediaPlayer.create(this, resId) ?: return
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            mp.setOnCompletionListener {
+                try { it.release() } catch (_: Exception) {}
+            }
+            mp.start()
+        } catch (_: Exception) {}
+    }
+
     private fun previewUri(uriStr: String) {
         stopPlayer()
         try {
@@ -778,6 +879,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        stopBgm()
         pendingPick?.let { it.error("canceled", "Pemilih file ditutup.", null) }
         pendingPick = null
         pendingSystemPick?.let { it.error("canceled", "Pemilih nada ditutup.", null) }
