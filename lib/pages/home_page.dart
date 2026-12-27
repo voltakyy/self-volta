@@ -120,12 +120,15 @@ class _HomePageState extends State<HomePage>
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(0, 10, 0, 36),
                 children: [
-                  _inset(_header(now, st)),
+                  _HomeEnter(index: 0, child: _inset(_header(now, st))),
                   const SizedBox(height: 14),
-                  _inset(
-                    ListenableBuilder(
-                      listenable: PrayerService.instance,
-                      builder: (_, _) => _heroBento(now),
+                  _HomeEnter(
+                    index: 1,
+                    child: _inset(
+                      ListenableBuilder(
+                        listenable: PrayerService.instance,
+                        builder: (_, _) => _heroBento(now),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -135,24 +138,39 @@ class _HomePageState extends State<HomePage>
                     onNavigate: widget.onNavigate,
                   ),
                   const SizedBox(height: 18),
-                  _inset(const SectionTitle('Kebiasaan')),
-                  const SizedBox(height: 4),
-                  _inset(
-                    HabitPanel(
-                      now: now,
-                      routineDays: st.routineDaysIn(monthKey),
-                      onOpenTracker: () => _showRoutineSheet(context, monthKey),
+                  _HomeEnter(
+                    index: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _inset(const SectionTitle('Kebiasaan')),
+                        const SizedBox(height: 4),
+                        _inset(
+                          HabitPanel(
+                            now: now,
+                            routineDays: st.routineDaysIn(monthKey),
+                            onOpenTracker: () =>
+                                _showRoutineSheet(context, monthKey),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _inset(
-                    MealSection(
-                      now: now,
-                      onAll: () => widget.onNavigate('planning'),
+                  _HomeEnter(
+                    index: 4,
+                    child: _inset(
+                      MealSection(
+                        now: now,
+                        onAll: () => widget.onNavigate('planning'),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _inset(const SectionTitle('Lainnya')),
+                  _HomeEnter(
+                    index: 5,
+                    child: _inset(const SectionTitle('Lainnya')),
+                  ),
                   const SizedBox(height: 4),
                   _inset(QuickLinks(onNavigate: widget.onNavigate)),
                 ],
@@ -261,12 +279,15 @@ class _HomePageState extends State<HomePage>
                         opacity: weatherExpanded ? 0 : 1,
                         child: IgnorePointer(
                           ignoring: weatherExpanded,
-                          child: _prayerHero(
-                            now,
-                            heroHeight,
-                            expanded: prayerExpanded,
-                            celestial: animatedCelestial,
-                            atmosphere: atmosphere,
+                          child: _HomeEnter(
+                            index: 1,
+                            child: _prayerHero(
+                              now,
+                              heroHeight,
+                              expanded: prayerExpanded,
+                              celestial: animatedCelestial,
+                              atmosphere: atmosphere,
+                            ),
                           ),
                         ),
                       ),
@@ -284,13 +305,16 @@ class _HomePageState extends State<HomePage>
                         opacity: prayerExpanded ? 0 : 1,
                         child: IgnorePointer(
                           ignoring: prayerExpanded,
-                          child: _WeatherHero(
-                            height: heroHeight,
-                            city: PrayerService.instance.selectedCity,
-                            expanded: weatherExpanded,
-                            celestial: animatedCelestial,
-                            atmosphere: atmosphere,
-                            onToggleMode: _toggleWeatherMode,
+                          child: _HomeEnter(
+                            index: 2,
+                            child: _WeatherHero(
+                              height: heroHeight,
+                              city: PrayerService.instance.selectedCity,
+                              expanded: weatherExpanded,
+                              celestial: animatedCelestial,
+                              atmosphere: atmosphere,
+                              onToggleMode: _toggleWeatherMode,
+                            ),
                           ),
                         ),
                       ),
@@ -2655,4 +2679,71 @@ class _SkyPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SkyPainter oldDelegate) =>
       oldDelegate.t != t || oldDelegate.atmosphere != atmosphere;
+}
+
+/// Animasi masuk berurutan yang ringan (GPU-only) untuk tiap bagian Beranda.
+class _HomeEnter extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const _HomeEnter({required this.index, required this.child});
+
+  @override
+  State<_HomeEnter> createState() => _HomeEnterState();
+}
+
+class _HomeEnterState extends State<_HomeEnter>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+  Timer? _timer;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    final curve = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+    _fade = curve;
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.05),
+      end: Offset.zero,
+    ).animate(curve);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (still) {
+      _ctrl.value = 1;
+      return;
+    }
+    final delayMs = (widget.index * 55).clamp(0, 330);
+    if (delayMs == 0) {
+      _ctrl.forward();
+    } else {
+      _timer = Timer(Duration(milliseconds: delayMs), () {
+        if (mounted) _ctrl.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _fade,
+    child: SlideTransition(position: _slide, child: widget.child),
+  );
 }
