@@ -356,10 +356,15 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
           onPick: (x) => setState(() => _cash = x),
         ),
         const SizedBox(height: 8),
-        MoneyNote(
-          _cash
-              ? 'Uangnya kembali ke saldo utama di halaman Uang: ${rp(m.onHand)}${v > 0 && v <= st.savingTotal ? ' jadi ${rp(m.onHand + v)}' : ''}.'
-              : 'Uangnya langsung habis dipakai. Saldo dan budget di halaman Uang tidak berubah.',
+        SegmentReveal(
+          child: KeyedSubtree(
+            key: ValueKey<bool>(_cash),
+            child: MoneyNote(
+              _cash
+                  ? 'Uangnya kembali ke saldo utama di halaman Uang: ${rp(m.onHand)}${v > 0 && v <= st.savingTotal ? ' jadi ${rp(m.onHand + v)}' : ''}.'
+                  : 'Uangnya langsung habis dipakai. Saldo dan budget di halaman Uang tidak berubah.',
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         _MoneyField(
