@@ -8,6 +8,7 @@ import '../data.dart';
 import '../services/backup_service.dart';
 import '../services/todo_notifications.dart';
 import '../store.dart';
+import '../services/alarm_audio.dart';
 import '../theme.dart';
 import '../ui_kit.dart';
 import '../widgets.dart';
@@ -39,9 +40,6 @@ class _HomeShellState extends State<HomeShell> {
   String _page = 'home';
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final List<String> _history = [];
-  final Set<String> _visitedPages = <String>{};
-  bool _showPageSkeleton = false;
-  Timer? _skeletonTimer;
   DateTime? _lastBackPressTime;
   Timer? _midnightTicker;
   late final AppLifecycleListener _lifecycle;
@@ -60,7 +58,6 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _triggerFirstVisitSkeleton(_page);
     _midnightTicker = Timer.periodic(const Duration(seconds: 30), (_) {
       _checkMidnightAndReminders();
     });
@@ -209,7 +206,6 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _lifecycle.dispose();
     _midnightTicker?.cancel();
-    _skeletonTimer?.cancel();
     _tourTimer?.cancel();
     super.dispose();
   }
@@ -347,16 +343,6 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  void _triggerFirstVisitSkeleton(String page) {
-    if (_visitedPages.contains(page)) return;
-    _visitedPages.add(page);
-    _skeletonTimer?.cancel();
-    _showPageSkeleton = true;
-    _skeletonTimer = Timer(const Duration(milliseconds: 240), () {
-      if (mounted) setState(() => _showPageSkeleton = false);
-    });
-  }
-
   /// Halaman yang sudah dilebur ke halaman lain (tautan & riwayat lama).
   static String _resolve(String p) => switch (p) {
     'todo' => 'jadwal',
@@ -367,6 +353,7 @@ class _HomeShellState extends State<HomeShell> {
   void _set(String target, {bool addToHistory = true}) {
     final p = _resolve(target);
     if (_page == p) return;
+    if (p == 'home') AlarmAudio.playSfx('sfx_home');
     if (addToHistory) {
       _history.add(_page);
       if (_history.length > 25) _history.removeAt(0);
@@ -387,7 +374,6 @@ class _HomeShellState extends State<HomeShell> {
     setState(() {
       _page = p;
       _lastNav = i;
-      _triggerFirstVisitSkeleton(p);
     });
     if (Tour.I.wants(p)) _queueTour(p);
   }
@@ -554,23 +540,7 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
         drawer: _drawer(),
-        body: Stack(
-          children: [
-            _buildBody(),
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: !_showPageSkeleton,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  switchOutCurve: Curves.easeOut,
-                  child: _showPageSkeleton
-                      ? const _PageSkeletonOverlay()
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ],
-        ),
+        body: _buildBody(),
         bottomNavigationBar: Center(
           heightFactor: 1.0,
           child: ConstrainedBox(
@@ -749,13 +719,20 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildBody() {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 140),
-      reverseDuration: const Duration(milliseconds: 100),
-      switchInCurve: Curves.easeOut,
+      duration: const Duration(milliseconds: 190),
+      reverseDuration: const Duration(milliseconds: 120),
+      switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeIn,
-      transitionBuilder: (child, animation) {
-        return FadeTransition(opacity: animation, child: child);
-      },
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.015),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
       child: KeyedSubtree(
         key: ValueKey<String>(_page),
         child: _getPageWidget(_page),
@@ -798,45 +775,5 @@ class _HomeShellState extends State<HomeShell> {
       default:
         return HomePage(onNavigate: _set);
     }
-  }
-}
-
-/// Overlay skeleton ringan saat pertama kali membuka sebuah halaman di sesi ini.
-class _PageSkeletonOverlay extends StatelessWidget {
-  const _PageSkeletonOverlay();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Star.bg,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: ListView(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
-            children: const [
-              SkeletonBox(width: 140, height: 14, radius: 6),
-              SizedBox(height: 8),
-              SkeletonBox(width: 220, height: 26, radius: 8),
-              SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(child: SkeletonBox(height: 148, radius: 16)),
-                  SizedBox(width: 12),
-                  Expanded(child: SkeletonBox(height: 148, radius: 16)),
-                ],
-              ),
-              SizedBox(height: 18),
-              SkeletonBox(height: 112, radius: 16),
-              SizedBox(height: 12),
-              SkeletonBox(height: 84, radius: 16),
-              SizedBox(height: 12),
-              SkeletonBox(height: 84, radius: 16),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
