@@ -80,10 +80,15 @@ class SharpVBottomNavBar extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            item.icon,
-                            size: 23,
-                            color: isSelected ? Star.star : Star.faint,
+                          AnimatedScale(
+                            scale: isSelected ? 1.08 : 1.0,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
+                            child: Icon(
+                              item.icon,
+                              size: 23,
+                              color: isSelected ? Star.star : Star.faint,
+                            ),
                           ),
                           const SizedBox(height: 3),
                           Text(

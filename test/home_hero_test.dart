@@ -18,6 +18,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader(
+      'Fredoka',
+    )..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf'))).load();
   });
 
   Future<void> pumpHome(
@@ -55,11 +58,7 @@ void main() {
             problems.add(details.exceptionAsString());
           };
           try {
-            await pumpHome(
-              tester,
-              size: Size(width, 7000),
-              scale: scale,
-            );
+            await pumpHome(tester, size: Size(width, 7000), scale: scale);
 
             expect(find.byKey(const Key('hero-prayer-mode')), findsOneWidget);
             expect(find.byKey(const Key('hero-weather-mode')), findsOneWidget);
@@ -67,13 +66,15 @@ void main() {
             // 2×2 → sholat 4×2.
             await tester.tap(find.byKey(const Key('hero-prayer-mode')));
             await tester.pumpAndSettle();
-            expect(find.text('Subuh'), findsOneWidget);
+            expect(find.text('Subuh'), findsWidgets);
             expect(find.textContaining('Imsak'), findsOneWidget);
 
             // 4×2 → 2×2.
             await tester.tap(find.byKey(const Key('hero-prayer-mode')));
             await tester.pumpAndSettle();
-            expect(find.text('Subuh'), findsNothing);
+            // Bukan 'Subuh': setelah Isya, nama itu memang tampil di mode
+            // ringkas sebagai jadwal berikutnya.
+            expect(find.textContaining('Imsak'), findsNothing);
 
             // Swipe kiri → cuaca 4×2.
             await tester.drag(
@@ -111,7 +112,9 @@ void main() {
     }
   }
 
-  testWidgets('header menampilkan streak dan XP dari AppState', (tester) async {
+  testWidgets('panggung pilar menampilkan rentetan dan level dari AppState', (
+    tester,
+  ) async {
     final oldStreak = AppState.I.streak;
     final oldXp = AppState.I.xp;
     addTearDown(() {
@@ -123,11 +126,8 @@ void main() {
 
     await pumpHome(tester);
 
-    expect(find.text('🔥 9 Hari Aktif'), findsOneWidget);
-    expect(
-      find.text('⚡ Level ${AppState.I.level} · 4321 XP'),
-      findsOneWidget,
-    );
+    expect(find.text('9 hari beruntun'), findsOneWidget);
+    expect(find.byKey(const Key('pilar-level')), findsOneWidget);
   });
 
   for (final (width, scale) in const [(320.0, 2.0), (412.0, 1.3)]) {
@@ -161,11 +161,7 @@ void main() {
         problems.add(details.exceptionAsString());
       };
       try {
-        await pumpHome(
-          tester,
-          size: Size(width, 7000),
-          scale: scale,
-        );
+        await pumpHome(tester, size: Size(width, 7000), scale: scale);
         await tester.tap(find.byKey(const Key('hero-weather-mode')));
         await tester.pumpAndSettle();
 

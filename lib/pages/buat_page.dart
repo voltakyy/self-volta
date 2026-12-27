@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 import '../widgets.dart';
 
 class BuatPage extends StatefulWidget {
@@ -17,6 +18,12 @@ class _BuatPageState extends State<BuatPage> {
   final note = TextEditingController();
   final sel = <String>{};
 
+  static String _title(String raw) {
+    final i = raw.indexOf('|');
+    final t = i < 0 ? raw : raw.substring(i + 1);
+    return t.replaceAll(RegExp(r'\s*\(.*?\)\s*$'), '').trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -24,58 +31,65 @@ class _BuatPageState extends State<BuatPage> {
       builder: (_, _) {
         final st = AppState.I;
         return ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
           children: [
-            SecHead(
-              'buat',
-              Icons.add_circle_rounded,
-              'Buat Kombinasi Baru',
-              'Pilih pola, jadi daftar kombinasi',
-              action: Pill('2-4 pola', page: Themes.buat.acc),
+            const PageHead(
+              'Kombinasi paket',
+              subtitle: 'Gabungkan beberapa paket, masing-masing untuk 2 hari.',
             ),
-            SoftCard(
+            Panel(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Pilih 2-4 pola (A-G, alat: pisau+MC/PL). Tiap pola = 2 hari ±Rp19-22,5rb.',
-                    style: AppText.body,
-                  ),
-                  const SizedBox(height: 12),
                   for (final k in POLA.keys)
-                    // Material sendiri agar ink ripple CheckboxListTile tidak
-                    // tertutup DecoratedBox SoftCard (assertion debug + ripple hilang).
-                    Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      child: CheckboxListTile(
-                        value: sel.contains(k),
-                        onChanged: (v) => setState(() {
-                          if (v == true) {
-                            sel.add(k);
-                          } else {
-                            sel.remove(k);
-                          }
-                        }),
-                        title: Text(
-                          '$k - ${POLA[k]!.t}',
-                          style: AppText.body.copyWith(
-                            fontWeight: FontWeight.w700,
+                    InkWell(
+                      onTap: () => setState(() {
+                        iosTapBuzz();
+                        if (!sel.remove(k)) sel.add(k);
+                      }),
+                      child: Semantics(
+                        checked: sel.contains(k),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              Icon(
+                                sel.contains(k)
+                                    ? Icons.check_circle_rounded
+                                    : Icons.circle_outlined,
+                                size: 24,
+                                color: sel.contains(k)
+                                    ? Star.star
+                                    : Star.faint,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _title(POLA[k]!.t),
+                                      style: sv(14.5, w: FontWeight.w700),
+                                    ),
+                                    Text(
+                                      'Paket $k, ${rp(POLA[k]!.b)} sehari',
+                                      style: sv(12.5, c: Star.mut, h: 1.4),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        subtitle: Text(
-                          POLA[k]!.belanja,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.secondary,
-                        ),
-                        dense: true,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        controlAffinity: ListTileControlAffinity.leading,
                       ),
                     ),
+                  const Divider(height: 24),
+                  Text(
+                    sel.isEmpty
+                        ? 'Belum ada paket dipilih'
+                        : '${sel.length * 2} hari, sekitar ${rp(st.comboCost(sel.toList()))}',
+                    style: sv(15, w: FontWeight.w800, tab: true),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: name,
@@ -107,7 +121,7 @@ class _BuatPageState extends State<BuatPage> {
                       if (polas.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Pilih minimal 1 pola A-G'),
+                            content: Text('Pilih minimal satu paket'),
                           ),
                         );
                         return;
@@ -132,7 +146,7 @@ class _BuatPageState extends State<BuatPage> {
                       setState(() {});
                       messenger.showSnackBar(
                         const SnackBar(
-                          content: Text('Tersimpan! Cek halaman Kombinasi.'),
+                          content: Text('Kombinasi tersimpan'),
                         ),
                       );
                     },
@@ -142,15 +156,13 @@ class _BuatPageState extends State<BuatPage> {
                 ],
               ),
             ),
-            SoftCard(
+            const SizedBox(height: 20),
+            const SectionTitle('Tersimpan'),
+            const SizedBox(height: 6),
+            Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Daftar Kombinasi',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                  const SizedBox(height: 8),
                   if (st.combos.isEmpty)
                     const EmptyHint('Belum ada kombinasi')
                   else
@@ -158,7 +170,7 @@ class _BuatPageState extends State<BuatPage> {
                       RowItem(
                         AppIcon(Icons.soup_kitchen_rounded, kolor(), size: 32),
                         c.name,
-                        '${c.polas.join(' + ')} | ${c.polas.length * 2} hari',
+                        'Paket ${c.polas.join(', ')} untuk ${c.polas.length * 2} hari',
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -244,7 +256,7 @@ void showComboSheet(BuildContext context, Combo c) {
                 const SizedBox(height: 12),
                 Text(c.name, style: AppText.cardTitle.copyWith(fontSize: 18)),
                 Text(
-                  '${c.polas.length} pola x 2 hari = $hari hari | ${rp(total)}',
+                  'Paket ${c.polas.join(', ')} untuk $hari hari, ${rp(total)}',
                   style: AppText.secondary.copyWith(fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -262,7 +274,7 @@ void showComboSheet(BuildContext context, Combo c) {
                     AppState.I.addTxn("Belanja ${c.name}", total, kat: "sayur");
                     Navigator.pop(context);
                   },
-                  child: const Text("Pakai belanja"),
+                  child: const Text('Catat sebagai belanja'),
                 ),
               ],
             ),

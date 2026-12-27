@@ -21,10 +21,7 @@ Future<TimeOfDay?> showSvTimePicker({
 }) {
   return showDialog<TimeOfDay>(
     context: context,
-    builder: (_) => _SvTimePickerDialog(
-      initialTime: initialTime,
-      title: title,
-    ),
+    builder: (_) => _SvTimePickerDialog(initialTime: initialTime, title: title),
   );
 }
 
@@ -32,10 +29,7 @@ class _SvTimePickerDialog extends StatefulWidget {
   final TimeOfDay initialTime;
   final String title;
 
-  const _SvTimePickerDialog({
-    required this.initialTime,
-    required this.title,
-  });
+  const _SvTimePickerDialog({required this.initialTime, required this.title});
 
   @override
   State<_SvTimePickerDialog> createState() => _SvTimePickerDialogState();
@@ -46,6 +40,7 @@ class _SvTimePickerDialogState extends State<_SvTimePickerDialog> {
   late int _minute = widget.initialTime.minute;
   bool _pickingHour = true;
   bool _wheelMode = false;
+  bool _dialDragging = false;
 
   void _setHour(int h) {
     final nh = h % 24;
@@ -74,6 +69,9 @@ class _SvTimePickerDialogState extends State<_SvTimePickerDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
         child: SingleChildScrollView(
+          physics: _dialDragging
+              ? const NeverScrollableScrollPhysics()
+              : const ClampingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -208,6 +206,9 @@ class _SvTimePickerDialogState extends State<_SvTimePickerDialog> {
                   hour: _hour,
                   minute: _minute,
                   pickingHour: _pickingHour,
+                  onDragStateChanged: (v) {
+                    if (_dialDragging != v) setState(() => _dialDragging = v);
+                  },
                   onHourChanged: _setHour,
                   onHourSelected: () => setState(() => _pickingHour = false),
                   onMinuteChanged: _setMinute,
@@ -427,6 +428,7 @@ class _ClockDial extends StatelessWidget {
   final int hour;
   final int minute;
   final bool pickingHour;
+  final ValueChanged<bool> onDragStateChanged;
   final ValueChanged<int> onHourChanged;
   final VoidCallback onHourSelected;
   final ValueChanged<int> onMinuteChanged;
@@ -435,6 +437,7 @@ class _ClockDial extends StatelessWidget {
     required this.hour,
     required this.minute,
     required this.pickingHour,
+    required this.onDragStateChanged,
     required this.onHourChanged,
     required this.onHourSelected,
     required this.onMinuteChanged,
@@ -472,14 +475,18 @@ class _ClockDial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.opaque,
-      onPanStart: (d) => _handlePoint(d.localPosition, isEnd: false),
-      onPanUpdate: (d) => _handlePoint(d.localPosition, isEnd: false),
-      onPanEnd: (_) {
-        if (pickingHour) onHourSelected();
+      onPointerDown: (e) {
+        onDragStateChanged(true);
+        _handlePoint(e.localPosition, isEnd: false);
       },
-      onTapUp: (d) => _handlePoint(d.localPosition, isEnd: true),
+      onPointerMove: (e) => _handlePoint(e.localPosition, isEnd: false),
+      onPointerUp: (e) {
+        _handlePoint(e.localPosition, isEnd: true);
+        onDragStateChanged(false);
+      },
+      onPointerCancel: (_) => onDragStateChanged(false),
       child: SizedBox(
         width: _size,
         height: _size,
@@ -512,11 +519,7 @@ class _ClockDialPainter extends CustomPainter {
     final radius = size.width / 2;
 
     // Latar dial lembut
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..color = Star.sunken,
-    );
+    canvas.drawCircle(center, radius, Paint()..color = Star.sunken);
     canvas.drawCircle(
       center,
       radius - 0.5,
@@ -666,9 +669,7 @@ class _ClockDialPainter extends CustomPainter {
           fontFamily: 'Manrope',
           fontSize: fontSize,
           fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-          color: selected
-              ? Star.onAccent
-              : (muted ? Star.mut : Star.ink),
+          color: selected ? Star.onAccent : (muted ? Star.mut : Star.ink),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -681,5 +682,7 @@ class _ClockDialPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ClockDialPainter old) =>
-      old.hour != hour || old.minute != minute || old.pickingHour != pickingHour;
+      old.hour != hour ||
+      old.minute != minute ||
+      old.pickingHour != pickingHour;
 }

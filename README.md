@@ -3,16 +3,44 @@
 [![Flutter Version](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev)
 [![Architecture](https://img.shields.io/badge/Architecture-Offline--First%20Single%20State-007A78)](#arsitektur-teknis)
 [![Tests](https://img.shields.io/badge/Tests-Passing-success)](test/)
-[![Release](https://img.shields.io/badge/Release-v1.4.4-emerald)](https://github.com/voltakyy/self-volta/releases/tag/v1.4.4)
+[![Release](https://img.shields.io/badge/Release-v1.5.3-emerald)](https://github.com/voltakyy/self-volta/releases)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **SELF VOLTA** adalah *personal life OS* berbasis Flutter yang dirancang *offline-first*, cepat, dan bebas iklan untuk mahasiswa & anak kos: mengelola jadwal harian, pengingat sholat otomatis dengan audio adzan terpisah, anggaran bulanan, hidrasi, latihan kalistenik, hingga fokus belajar dalam satu aplikasi ringan.
 
-### Sorotan Pembaruan v1.4.4
-- **Beranda & Kontras Editorial**: kartu **JADWAL** bergaya *floating tag* dengan latar langit animasi (awan melayang, pusaran angin, dan daun dinamis), kontras teks & permukaan terverifikasi WCAG AA, serta *skeleton loader* saat transisi halaman.
-- **Notifikasi Sholat & Latar Belakang**: pengingat sholat harian + H-10 menit otomatis dengan **pengaturan nada/adzan terpisah dari To-Do**, plus pengulangan OS (`matchDateTimeComponents`) agar tetap muncul tanpa harus membuka aplikasi setiap hari.
-- **Keuangan & Alarm**: sinkronisasi *Jatah hari ini* per bulan aktif antara Beranda dan Laporan Keuangan, perbaikan *snooze/dismiss* alarm penuh, dan perbaikan pengulangan jadwal mingguan.
-- **Identitas Visual**: ikon resmi aplikasi Android & Web serta layar intro *whoosh* pada pembukaan pertama.
+### Sorotan Pembaruan v1.5.3
+- **Intro Vektor V + Petir (Cold Launch Only):** animasi gambar garis V & sambaran petir 4,5 dtk dengan tirai terbuka, hanya tampil saat aplikasi dibuka dari kondisi mati (tidak mengulang saat kembali dari RAM / *Recent Apps*).
+- **Pulau 3D & Tebing Tanah Menyatu:** langit dinamis mengikuti waktu sholat (Fajar, Siang, Sore, Malam) dengan orbit matahari/bulan, strip streak kapsul 7 hari yang stabil, tebing tanah berlapis tanpa celah, serta optimasi GPU (`BlendMode.modulate`, `cacheWidth`, tanpa `MaskFilter.blur` per-frame).
+- **Celengan Ayam Jago 3D (`RoosterBank`):** menggantikan celengan babi dengan aset `.webp` transparan di atas meja bulat kayu planks, fisika koin 3D jatuh & memantul, serta audio real-time *"cling → krrrrr"*.
+- **Form Jadwal & Alarm Mandiri:** header tab geser **`Tugas | Alarm`**, dial jam anti-scroll, submenu **`Rentang Aktivitas`** (default *Tidak diatur*), dan submenu **`Nada pengingat tugas`**.
+- **Menu `Suara` & BGM:** panel **Musik Latar (BGM)** langsung di luar (default **75%**, mulai otomatis setelah intro & animasi Beranda selesai) + SFX klik biasa diganti getar tipis (*haptic*).
+- **Animasi Transisi & Proporsi Non-Beranda:** indikator pill geser pada seluruh `Segments<T>` (`Menu | Dapur | Belanja`, `Keluar | Masuk | Tabung`, `Grafik | Kalender`, dll.), hapus overlay skeleton 240 ms, dan penyesuaian jarak bawah kartu.
+- **Belanja per hari** urut per minggu (`1–7`, `8–14`, `15–21`, `22–28`, dst.) dengan tombol pill catatan dan **472/472 tes otomatis lulus**.
+
+Rincian: [docs/rilis-1.5.3.md](docs/rilis-1.5.3.md)
+
+### Sorotan Pembaruan v1.5.2
+- **Tur interaktif**: tiap tombol penting disorot dan dijelaskan, bisa dilewati, dan bisa diulang dari Panduan.
+- **Celengan babi** digambar ulang dan bergerak; uang pegangan punya tempat dan penjelasan sendiri.
+- **Urungkan** hilang sendiri setelah 3 detik.
+
+Rincian: [docs/rilis-1.5.2.md](docs/rilis-1.5.2.md)
+
+### Sorotan Pembaruan v1.5.1
+- **Tabungan**: celengan babi menggantikan tabungan piano. Nama, jumlah, dan tanggal target bebas diatur; uangnya bisa diambil lagi.
+- **Banner**: gambar di Profil bisa diganti dari galeri dan dipakai juga di Tabungan.
+
+Rincian: [docs/rilis-1.5.1.md](docs/rilis-1.5.1.md)
+
+### Sorotan Pembaruan v1.5.0
+- **Dua nada sholat**: nada saat waktu sholat masuk dan nada 10 menit sebelumnya diatur terpisah dari lonceng di kartu sholat. Adzan tidak pernah dipakai untuk pengingat 10 menit.
+- **Beranda**: Pilar Harian baru; air minum dicatat lewat pop-up, tanpa halaman sendiri.
+- **Latihan & Choice Plan**: sesi layar penuh dengan contoh gerakan, jeda otomatis, dan catatan sesi yang tersimpan permanen.
+- **Jadwal Harian**: To-Do dan Jadwal digabung menjadi satu halaman.
+- **Uang**: jatah harian dikunci sejak awal hari, tabungan tidak lagi dihitung sebagai belanja, catatan bisa diubah.
+- **Profil**: foto dari galeri, serta Kesehatan dan Capaian di halamannya sendiri.
+
+Rincian: [docs/rilis-1.5.0.md](docs/rilis-1.5.0.md)
 
 ---
 
@@ -20,22 +48,22 @@
 1. [Manifesto & Latar Belakang Masalah](#1-manifesto--latar-belakang-masalah)
 2. [Arsitektur Teknis & Prinsip Offline-First](#2-arsitektur-teknis--prinsip-offline-first)
 3. [Modul Keuangan: Manajemen Kas & Limit Harian Dinamis](#3-modul-keuangan-manajemen-kas--limit-harian-dinamis)
-4. [Buku Kas & Alokasi Target Impian (Piano Fund)](#4-buku-kas--alokasi-target-impian-piano-fund)
+4. [Buku Kas & Alokasi Target Impian (Tabungan)](#4-buku-kas--alokasi-target-impian-tabungan)
 5. [Modul Planning Makanan: Filosofi Dapur 48:9 & Paket A–G](#5-modul-planning-makanan-filosofi-dapur-489--paket-ag)
 6. [Eksekusi Resep: Panci Listrik ([PL]) & Magic Com ([MC])](#6-eksekusi-resep-panci-listrik-pl--magic-com-mc)
 7. [Checklist Belanja Pasar & Manajemen Bahan Basah](#7-checklist-belanja-pasar--manajemen-bahan-basah)
-8. [Modul Hidrasi: Siklus Galon 19L & Target Air Harian](#8-modul-hidrasi-siklus-galon-19l--target-air-harian)
+8. [Air Minum: Target Harian di Beranda](#8-air-minum-target-harian-di-beranda)
 9. [Modul Latihan Fisik: Calisthenics Kamar Kos Tanpa Alat](#9-modul-latihan-fisik-calisthenics-kamar-kos-tanpa-alat)
 10. [Form Panduan Gerakan & Interval Pemulihan Otot](#10-form-panduan-gerakan--interval-pemulihan-otot)
 11. [Modul Waktu & Sholat: Sinkronisasi Astronomis Lokal](#11-modul-waktu--sholat-sinkronisasi-astronomis-lokal)
 12. [Modul Cuaca: Integrasi Open-Meteo & Indeks Jemuran Kos](#12-modul-cuaca-integrasi-open-meteo--indeks-jemuran-kos)
 13. [Modul Study & Produktivitas: Siklus Fokus Pomodoro](#13-modul-study--produktivitas-siklus-fokus-pomodoro)
-14. [Modul To-Do & Kebiasaan: Daily Discipline & XP Leveling](#14-modul-to-do--kebiasaan-daily-discipline--xp-leveling)
+14. [Jadwal Harian: Tugas, Kebiasaan & XP](#14-jadwal-harian-tugas-kebiasaan--xp)
 15. [Modul Booster: Recovery Nutrisi Murah & Pertolongan Pertama](#15-modul-booster-recovery-nutrisi-murah--pertolongan-pertama)
 16. [Sistem Alarm & Notifikasi: Background Scheduler Offline](#16-sistem-alarm--notifikasi-background-scheduler-offline)
 17. [Integritas Data: Fail-Safe Recovery & Cadangan sv_v1_bak](#17-integritas-data-fail-safe-recovery--cadangan-sv_v1_bak)
 18. [Desain Visual Editorial: Tipografi Manrope & Bento Surface](#18-desain-visual-editorial-tipografi-manrope--bento-surface)
-19. [Standar Pengujian: 313 Tes Otomatis & Audit Responsif](#19-standar-pengujian-313-tes-otomatis--audit-responsif)
+19. [Standar Pengujian: 472 Tes Otomatis & Audit Responsif](#19-standar-pengujian-472-tes-otomatis--audit-responsif)
 20. [Panduan Instalasi, Build APK, & Kontribusi](#20-panduan-instalasi-build-apk--kontribusi)
 
 ---
@@ -88,6 +116,7 @@ $$\text{Jatah Harian} = \begin{cases} 0, & \text{jika } \text{Sisa Budget} \le 0
 
 Dengan variabel perhitungan:
 - $\text{Sisa Budget} = \text{Budget Bulanan} - \text{Total Pengeluaran Bulan Ini}$
+- Sisa budget diambil saat hari dimulai: belanja hari ini mengurangi *sisa hari ini*, bukan menggeser jatahnya. Setoran tabungan tidak ikut dihitung sebagai pengeluaran.
 - $\text{Sisa Hari} = (\text{Jumlah Hari Kalender Bulan Ini} - \text{Tanggal Hari Ini}) + 1$
 
 ### Contoh Kasus Riil:
@@ -100,26 +129,26 @@ Dengan variabel perhitungan:
 
 ---
 
-## 4. Buku Kas & Alokasi Target Impian (Piano Fund)
+## 4. Buku Kas & Alokasi Target Impian (Tabungan)
 
 Pencatatan keuangan di SELF VOLTA tidak menuntut entri data yang melelahkan. Didesain dengan aksi cepat (*one-tap transaction modal*), anak kos dapat langsung mencatat transaksi setelah membayar makan warteg atau membeli sabun cuci.
 
 ### Struktur Transaksi (`Txn` di [lib/store.dart](file:///C:/Users/Asus/self_volta/lib/store.dart)):
 ```dart
 class Txn {
-  final String id;
-  final String desc;   // Misal: "Makan siang warteg", "Isi ulang galon"
-  final int amt;       // Nominal integer rupiah murni tanpa float
-  final DateTime date;
-  final bool isExpense;// true = pengeluaran, false = pemasukan tambahan
-  final String tag;    // Kategori: Makan, Kos, Transport, Belajar, Lainnya
+  final int id;
+  final int hari;     // tanggal dalam bulan `bln`
+  final String ket;   // "Makan siang warteg"
+  final int jml;      // rupiah bulat, tanpa float
+  final String kat;   // makan, transport, ... | masuk | tabungan
+  final String bln;   // "yyyy-MM"
 }
 ```
 
-### Fitur Target Impian (Piano Fund):
-Di samping biaya bertahan hidup, anak kos membutuhkan motivasi untuk menabung. SELF VOLTA mengintegrasikan kartu **Target Impian (Piano Fund)**:
-- **Konsep**: Target tabungan khusus (seperti upgrade laptop tugas akhir, sertifikasi profesi, atau instrumen musik).
-- **Mekanisme**: Setiap hari pengguna berhasil membelanjakan uang di bawah limit harian, surplus kas dapat disisihkan ke target tabungan impian (`PIANO_TARGET`).
+### Fitur Target Impian (Tabungan):
+Di samping biaya bertahan hidup, anak kos membutuhkan motivasi untuk menabung. SELF VOLTA mengintegrasikan kartu **Target Impian (Tabungan)**:
+- **Konsep**: Target tabungan khusus (seperti upgrade laptop tugas akhir, sertifikasi profesi, atau mudik).
+- **Mekanisme**: Setiap hari pengguna berhasil membelanjakan uang di bawah limit harian, surplus kas dapat disisihkan ke target tabungan impian (`SavingGoal`, jumlahnya diatur pengguna).
 - **Indikator**: Menampilkan visualisasi persentase capaian progresif, mengubah sisa uang belanja menjadi aset masa depan yang produktif.
 
 ---
@@ -185,28 +214,11 @@ Tab **Belanja Pasar** di Planning memfasilitasi belanja eceran di pasar tradisio
 
 ---
 
-## 8. Modul Hidrasi: Siklus Galon 19L & Target Air Harian
+## 8. Air Minum: Target Harian di Beranda
 
-Dehidrasi adalah penyebab utama kelelahan mental, sakit kepala saat belajar, dan nyeri sendi saat berolahraga. Bagi anak kos, sumber hidrasi utama adalah galon isi ulang 19 Liter.
+Air minum tidak punya halaman sendiri. Ketuk petak **Air minum** di Pilar Harian, lalu pilih 250 ml, 600 ml, atau 1.000 ml. Ada tombol urungkan bila salah tekan ([lib/pages/home/water_sheet.dart](lib/pages/home/water_sheet.dart)).
 
-Modul Hidrasi [lib/pages/air_page.dart](file:///C:/Users/Asus/self_volta/lib/pages/air_page.dart) memadukan pelacakan asupan harian dengan siklus logistik galon:
-
-### 1. Pelacakan Asupan Harian (Target 2.5L / Hari):
-- **Tombol Tambah Cepat**:
-  - `+250ml`: Satu gelas kos standar.
-  - `+600ml`: Satu tumbler minum kuliah/kerja.
-  - `+1.000ml`: Satu botol air olahraga penuh.
-- **Koreksi & Kontrol Kustom**:
-  - Tombol `-250ml` dan `-600ml` untuk koreksi cepat jika tidak sengaja tertekan.
-  - Tombol **Kustom ±**: Bottom sheet untuk menambah, mengurangi, atau langsung memasukkan angka asupan custom.
-  - SnackBar Undo: Tombol `BATALKAN` muncul setiap kali ada penambahan atau pengurangan untuk mengembalikan nilai asupan sebelumnya secara instan.
-
-### 2. Metrik Siklus Galon Kos:
-Satu galon air isi ulang berkapasitas 19 Liter (biaya Rp5.000 – Rp8.000 di depo terdekat):
-
-$$\text{Daya Tahan Galon} = \frac{19.000\text{ ml}}{2.500\text{ ml/hari}} \approx 7{,}6\text{ hari (7–8 hari penuh)}$$
-
-Sistem menampilkan status sisa hari masa pakai galon, sehingga anak kos tahu kapan harus memesan isi ulang sebelum kehabisan air minum di tengah malam.
+Targetnya dihitung dari berat badan dan tingkat aktivitas (35 ml per kg ditambah 400 sampai 600 ml), dibulatkan ke 0,1 liter, dan sama di semua halaman.
 
 ---
 
@@ -300,21 +312,14 @@ Modul Study [lib/pages/study_page.dart](file:///C:/Users/Asus/self_volta/lib/pag
 
 ---
 
-## 14. Modul To-Do & Kebiasaan: Daily Discipline & XP Leveling
+## 14. Jadwal Harian: Tugas, Kebiasaan & XP
 
-Tinggal sendiri berarti bertanggung jawab penuh atas kebersihan dan keteraturan ruang hidup tanpa ada yang memantau.
+To-Do dan Jadwal adalah satu halaman: [lib/pages/jadwal_page.dart](lib/pages/jadwal_page.dart).
 
-Modul To-Do [lib/pages/todo_page.dart](file:///C:/Users/Asus/self_volta/lib/pages/todo_page.dart) dipadukan dengan kartu Agenda di Beranda:
-
-### Fitur Manajemen Tugas:
-1. **Agenda Berbasis Jam (*Time Gutter*)**: Menampilkan tugas terurut waktu di kartu Beranda, dilengkapi lingkaran centang haptik dan pill penanda kategori.
-2. **Checklist Kebiasaan Dasar Kos**:
-   - Merapikan seprei ranjang setelah bangun tidur.
-   - Segera mencuci piring/mangkok setelah makan (mencegah semut dan bau di kamar).
-   - Menyapu lantai kamar kos selama 2 menit.
-   - Membuang sampah basah keluar kamar setiap sore.
-3. **Gamifikasi Disiplin (Streak & Level XP)**:  
-   Menyelesaikan tugas dan pilar harian menyumbang poin pengalaman (*XP*) ke dalam `AppState`. Header Beranda memajang status `🔥 X Hari Aktif` dan `⚡ Level X · XXXX XP` sebagai bentuk kepuasan psikologis atas konsistensi hidup sehat.
+- Tugas yang diberi jam tampil di garis waktu; yang tidak, masuk ke **Kapan saja**.
+- Tugas bisa berulang, diberi pengingat, atau membunyikan alarm layar penuh.
+- Beranda menampilkan tugas terdekat dan bisa langsung dicentang dari sana.
+- Menyelesaikan tugas dan pilar harian menambah XP serta menjaga hari aktif.
 
 ---
 
@@ -382,7 +387,7 @@ Desain antarmuka SELF VOLTA dirancang dengan standar editorial profesional, meno
 
 ---
 
-## 19. Standar Pengujian: 313 Tes Otomatis & Audit Responsif
+## 19. Standar Pengujian: 472 Tes Otomatis & Audit Responsif
 
 Kualitas perangkat lunak dijamin melalui rangkaian pengujian komprehensif pada folder [test/](file:///C:/Users/Asus/self_volta/test/):
 
@@ -393,11 +398,13 @@ Test Files Suite:
 ├── test/layout_stress_test.dart   # Uji batas ekstrem teks raksasa (scale 2.0)
 ├── test/data_safety_test.dart     # Uji integritas backup, fail-safe recovery, stress save
 ├── test/android_manifest_test.dart# Verifikasi deklarasi alarm dan izin sistem
+├── test/logika_v15_test.dart     # Uang, dua nada sholat, catatan latihan, Choice Plan
+├── test/layout_v15_test.dart     # Semua pop-up di layar kecil, sesi latihan sampai selesai
 └── test/widget_test.dart          # Integrasi alur navigasi antar-halaman
 ```
 
 ### Metrik Pengujian:
-- **Total Pengujian**: **313 tes aktif**, 100% lulus (*Zero Test Failure*).
+- **Total Pengujian**: **418 tes aktif**, 100% lulus (*Zero Test Failure*).
 - **Audit Tanpa Overflow**: Memastikan nol *RenderFlex overflow* bahkan di layar ponsel entry-level 320px dengan pembesaran teks sistem hingga 200%.
 - **Analisis Statis**: `flutter analyze` menghasilkan `No issues found!`.
 

@@ -38,8 +38,11 @@ class MainActivity : FlutterActivity() {
     private val channelName = "selfvolta/alarm"
     private var methodChannel: MethodChannel? = null
     private var player: MediaPlayer? = null
+    private var bgmPlayer: MediaPlayer? = null
+    private var bgmKey: String = ""
     private var wakeLock: PowerManager.WakeLock? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingPickSlot: String = ""
     private var pendingSystemPick: MethodChannel.Result? = null
     private var pendingAlarmPayload: String? = null
 
@@ -93,6 +96,30 @@ class MainActivity : FlutterActivity() {
                     AlarmService.stop(this)
                     result.success(null)
                 }
+                "playCoinDrop" -> {
+                    playCoinDrop()
+                    result.success(null)
+                }
+                "playSfx" -> {
+                    val name = call.argument<String>("name") ?: ""
+                    playSfx(name)
+                    result.success(null)
+                }
+                "startBgm" -> {
+                    val uri = call.argument<String>("uri") ?: ""
+                    val vol = (call.argument<Double>("volume") ?: 0.25).toFloat().coerceIn(0f, 1f)
+                    startBgm(uri, vol)
+                    result.success(null)
+                }
+                "stopBgm" -> {
+                    stopBgm()
+                    result.success(null)
+                }
+                "setBgmVolume" -> {
+                    val vol = (call.argument<Double>("volume") ?: 0.25).toFloat().coerceIn(0f, 1f)
+                    bgmPlayer?.setVolume(vol, vol)
+                    result.success(null)
+                }
                 "previewUri" -> {
                     val uri = call.argument<String>("uri") ?: ""
                     previewUri(uri)
@@ -102,10 +129,18 @@ class MainActivity : FlutterActivity() {
                     setAlarmMode(call.argument<Boolean>("on") == true)
                     result.success(null)
                 }
-                "pickCustom" -> pickCustomSound(result)
+                "keepScreenOn" -> {
+                    if (call.argument<Boolean>("on") == true) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
+                "pickCustom" -> pickCustomSound(result, call.argument<String>("slot") ?: "")
                 "pickSystemNotif" -> pickSystemNotifSound(result)
                 "clearCustom" -> {
-                    clearCustomSound()
+                    clearCustomSound(slot = call.argument<String>("slot") ?: "")
                     result.success(null)
                 }
                 "scheduleAlarm" -> {
@@ -296,7 +331,7 @@ class MainActivity : FlutterActivity() {
 
     // ---- Nada kustom dari file perangkat & Ringtone Picker sistem ----
 
-    private fun pickCustomSound(result: MethodChannel.Result) {
+    private fun pickCustomSound(result: MethodChannel.Result, slot: String) {
         if (pendingPick != null || pendingSystemPick != null) {
             result.error("busy", "Pemilih suara masih terbuka.", null)
             return
@@ -306,6 +341,7 @@ class MainActivity : FlutterActivity() {
             type = "audio/*"
         }
         pendingPick = result
+        pendingPickSlot = slot.filter { it.isLetterOrDigit() }
         try {
             startActivityForResult(intent, REQ_PICK_SOUND)
         } catch (e: Exception) {
@@ -378,7 +414,9 @@ class MainActivity : FlutterActivity() {
             return
         }
         val result = pendingPick
+        val slot = pendingPickSlot
         pendingPick = null
+        pendingPickSlot = ""
         val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
         if (result == null) return
         if (uri == null) {
@@ -387,7 +425,7 @@ class MainActivity : FlutterActivity() {
         }
         Thread {
             try {
-                val imported = importSound(uri)
+                val imported = importSound(uri, slot)
                 runOnUiThread { result.success(imported) }
             } catch (e: Exception) {
                 val msg = e.message ?: "File audio tidak bisa dibaca."
@@ -401,12 +439,13 @@ class MainActivity : FlutterActivity() {
      * ekspor ke MediaStore Notifications (API 29+) / FileProvider (API < 29)
      * agar notifikasi biasa juga bisa memutar nada pilihan user!
      */
-    private fun importSound(uri: Uri): Map<String, String> {
+    private fun importSound(uri: Uri, slot: String): Map<String, String> {
+        val prefix = soundPrefix(slot)
         val displayName = queryDisplayName(uri)?.trim().orEmpty()
         val ext = extensionFor(uri, displayName)
         val mime = mimeTypeFor(ext, contentResolver.getType(uri))
-        val target = File(filesDir, "custom_ringtone.$ext")
-        val temp = File(filesDir, "custom_ringtone.new")
+        val target = File(filesDir, "$prefix.$ext")
+        val temp = File(filesDir, "$prefix.new")
         var copied = 0L
         try {
             val input = contentResolver.openInputStream(uri)
@@ -429,7 +468,7 @@ class MainActivity : FlutterActivity() {
             if (copied == 0L) {
                 throw IllegalStateException("File audio kosong.")
             }
-            clearCustomSound(except = temp.name)
+            clearCustomSound(slot = slot, except = temp.name)
             if (!temp.renameTo(target)) {
                 throw IllegalStateException("Gagal menyimpan nada audio.")
             }
@@ -438,11 +477,11 @@ class MainActivity : FlutterActivity() {
             throw e
         }
 
-        val notifUri = publishNotificationUri(target, ext, mime)
+        val notifUri = publishNotificationUri(target, ext, mime, slot)
         if (notifUri.isNotEmpty()) {
             getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
                 .edit()
-                .putString(KEY_URI, notifUri)
+                .putString(uriKey(slot), notifUri)
                 .apply()
         }
 
@@ -450,13 +489,18 @@ class MainActivity : FlutterActivity() {
         return mapOf("name" to name, "uri" to notifUri)
     }
 
-    private fun publishNotificationUri(file: File, ext: String, mime: String): String {
+    private fun publishNotificationUri(
+        file: File,
+        ext: String,
+        mime: String,
+        slot: String,
+    ): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
                 // Hapus entri lama milik app agar MediaStore tidak menumpuk
                 val prev = getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
-                    .getString(KEY_URI, null)
-                if (!prev.isNullOrEmpty() && prev.startsWith("content://media/")) {
+                    .getString(uriKey(slot), null)
+                if (isOwnMedia(prev)) {
                     try {
                         contentResolver.delete(Uri.parse(prev), null, null)
                     } catch (_: Exception) {
@@ -561,23 +605,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun clearCustomSound(except: String? = null) {
+    /**
+     * Tiap slot nada (To-Do, waktu sholat, 10 menit sebelum sholat) punya
+     * file dan entri MediaStore sendiri, supaya mengganti satu nada tidak
+     * menghapus nada milik slot lain.
+     */
+    private fun soundPrefix(slot: String): String =
+        if (slot.isEmpty()) "custom_ringtone" else "slot_${slot}_ringtone"
+
+    private fun uriKey(slot: String): String =
+        if (slot.isEmpty()) KEY_URI else "${KEY_URI}_$slot"
+
+    private fun isOwnMedia(uri: String?): Boolean =
+        !uri.isNullOrEmpty() && uri.startsWith("content://media/")
+
+    private fun clearCustomSound(slot: String = "", except: String? = null) {
+        val prefix = soundPrefix(slot)
         try {
             filesDir.listFiles()?.forEach {
-                if (it.name.startsWith("custom_ringtone") && it.name != except) {
+                if (it.name.startsWith("$prefix.") && it.name != except) {
                     it.delete()
                 }
             }
             if (except == null) {
                 val sp = getSharedPreferences(PREFS_URI, Context.MODE_PRIVATE)
-                val prev = sp.getString(KEY_URI, null)
-                if (!prev.isNullOrEmpty() && prev.startsWith("content://media/")) {
+                val prev = sp.getString(uriKey(slot), null)
+                if (isOwnMedia(prev)) {
                     try {
                         contentResolver.delete(Uri.parse(prev), null, null)
                     } catch (_: Exception) {
                     }
                 }
-                sp.edit().remove(KEY_URI).apply()
+                sp.edit().remove(uriKey(slot)).apply()
             }
         } catch (_: Exception) {
         }
@@ -596,6 +655,81 @@ class MainActivity : FlutterActivity() {
         if (res != 0) return Uri.parse("android.resource://$packageName/$res")
         return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    }
+
+    private fun startBgm(customUri: String, volume: Float) {
+        val key = customUri.ifBlank { "__default__" }
+        if (bgmPlayer != null && bgmKey == key) {
+            try {
+                bgmPlayer?.setVolume(volume, volume)
+                if (bgmPlayer?.isPlaying != true) bgmPlayer?.start()
+                return
+            } catch (_: Exception) {}
+        }
+        stopBgm()
+        try {
+            val mp = if (customUri.isNotBlank()) {
+                MediaPlayer().apply {
+                    setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    setDataSource(this@MainActivity, Uri.parse(customUri))
+                    isLooping = true
+                    setVolume(volume, volume)
+                    prepare()
+                }
+            } else {
+                // TODO(release): Ganti res/raw/bgm_default.mp3 sebelum rilis publik!
+                // Sumber sementara: https://youtu.be/CHKfXKt4H5k (cek hak cipta).
+                MediaPlayer.create(this, R.raw.bgm_default)?.apply {
+                    isLooping = true
+                    setVolume(volume, volume)
+                }
+            } ?: return
+            bgmPlayer = mp
+            bgmKey = key
+            mp.start()
+        } catch (_: Exception) {
+            stopBgm()
+        }
+    }
+
+    private fun stopBgm() {
+        try { bgmPlayer?.stop() } catch (_: Exception) {}
+        try { bgmPlayer?.release() } catch (_: Exception) {}
+        bgmPlayer = null
+        bgmKey = ""
+    }
+
+    private fun playCoinDrop() = playSfx("coin_drop")
+
+    private fun playSfx(name: String) {
+        val resId = when (name) {
+            "coin_drop" -> R.raw.coin_drop
+            "sfx_ck" -> R.raw.sfx_ck
+            "sfx_home" -> R.raw.sfx_home
+            "sfx_delete" -> R.raw.sfx_delete
+            "sfx_intro_v" -> R.raw.sfx_intro_v
+            "sfx_intro_bolt" -> R.raw.sfx_intro_bolt
+            "sfx_intro_curtain" -> R.raw.sfx_intro_curtain
+            else -> return
+        }
+        try {
+            val mp = MediaPlayer.create(this, resId) ?: return
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            mp.setOnCompletionListener {
+                try { it.release() } catch (_: Exception) {}
+            }
+            mp.start()
+        } catch (_: Exception) {}
     }
 
     private fun previewUri(uriStr: String) {
@@ -745,6 +879,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        stopBgm()
         pendingPick?.let { it.error("canceled", "Pemilih file ditutup.", null) }
         pendingPick = null
         pendingSystemPick?.let { it.error("canceled", "Pemilih nada ditutup.", null) }

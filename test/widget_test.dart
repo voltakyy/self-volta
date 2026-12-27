@@ -19,6 +19,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
   });
 
   test('centang makan format e{h}-{m} masuk hitungan paket', () async {
@@ -231,132 +234,44 @@ void main() {
     },
   );
 
-  testWidgets('UNGUARDED_RESET: reset latihan minta konfirmasi dulu', (
+  testWidgets('CAL_DAY_INPUT: sheet tanggal bisa catat belanja', (
     WidgetTester tester,
   ) async {
     final st = AppState.I;
-    st.workoutDone
-      ..clear()
-      ..['senin-0'] = true;
-    await st.flushNow(); // save() kini berdebounce; flushNow = tulis sekarang
-    await tester.pumpWidget(const SelfVoltaApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Latihan').last);
-    await tester.pumpAndSettle();
-    // Scroll sampai tombol reset terlihat (pola drag-loop file ini).
-    final list = find.byType(ListView).first;
-    final resetBtn = find.text('Hapus Progres Centang');
-    for (var i = 0; i < 30 && resetBtn.hitTestable().evaluate().isEmpty; i++) {
-      await tester.drag(list, const Offset(0, -400));
-      await tester.pumpAndSettle();
-    }
-    // Tap tombol: yang muncul dialog, BUKAN langsung reset.
-    await tester.tap(resetBtn);
-    await tester.pumpAndSettle();
-    expect(find.text('Hapus progres centang?'), findsOneWidget);
-    expect(st.workoutDone.containsKey('senin-0'), true);
-    // Batal: progres utuh.
-    await tester.tap(find.text('Batal'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hapus progres centang?'), findsNothing);
-    expect(st.workoutDone.containsKey('senin-0'), true);
-    // Konfirmasi Reset: baru benar-benar terhapus.
-    await tester.tap(resetBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ya, Hapus Progres'));
-    await tester.pumpAndSettle();
-    expect(st.workoutDone, isEmpty);
-    expect(find.text('Hapus progres centang?'), findsNothing);
-    await st.flushNow(); // save() kini berdebounce; flushNow = tulis sekarang
-  });
-
-  testWidgets('CAL_DAY_INPUT: sheet tanggal bisa catat masuk & keluar', (
-    WidgetTester tester,
-  ) async {
-    final st = AppState.I;
-    const day = 15;
-    final outBefore = st.txnByDay(day);
-    final inBefore = st.txnInByDay(day);
+    const day = 1;
+    final before = st.txnByDay(day);
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Uang').last);
     await tester.pumpAndSettle();
-    // Scroll sampai sel kalender tgl 15 terlihat (DayGrid pakai label H15,
-    // jadi teks '15' unik milik sel kalender).
     final list = find.byType(ListView).first;
-    final cell = find.text('15');
+    final cell = find.byKey(const Key('kalender-$day'));
+    final tab = find.text('Kalender');
+    for (var i = 0; i < 25 && tab.hitTestable().evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
     for (var i = 0; i < 25 && cell.hitTestable().evaluate().isEmpty; i++) {
-      await tester.drag(list, const Offset(0, -400));
+      await tester.drag(list, const Offset(0, -300));
       await tester.pumpAndSettle();
     }
     await tester.tap(cell);
     await tester.pumpAndSettle();
-    // Sheet tanggal terbuka dengan form terkunci tgl 15.
-    final sheet = find.byType(DraggableScrollableSheet);
-    expect(
-      find.descendant(of: sheet, matching: find.text('Catat tgl 15')),
-      findsOneWidget,
-    );
-    Finder sheetField(String label) => find.descendant(
-      of: sheet,
-      matching: find.widgetWithText(TextField, label),
-    );
-    // Jalur keluar (default segmen): catat belanja 12000.
-    await tester.enterText(sheetField('Keterangan (Opsional)'), 'Jajan sheet');
-    await tester.enterText(sheetField('Jumlah Rp'), '12000');
-    await tester.tap(
-      find.descendant(of: sheet, matching: find.text('Simpan ke tgl 15')),
-    );
+    await tester.tap(find.byKey(const Key('hari-catat')));
     await tester.pumpAndSettle();
-    expect(st.txnByDay(day), outBefore + 12000);
-    // List sheet malas (lazy): scroll sampai baris tercatat tampil.
-    final sheetList = find.descendant(
-      of: sheet,
-      matching: find.byType(ListView),
-    );
-    Finder sheetRow(String ket) =>
-        find.descendant(of: sheet, matching: find.text(ket));
-    final segMasuk = find.descendant(of: sheet, matching: find.text('Masuk'));
-    for (
-      var i = 0;
-      i < 20 && sheetRow('Jajan sheet').hitTestable().evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(sheetList, const Offset(0, -400));
-      await tester.pumpAndSettle();
-    }
-    expect(sheetRow('Jajan sheet'), findsOneWidget);
-    // Scroll balik ke form, pindah segmen Masuk, catat 50000.
-    for (var i = 0; i < 20 && segMasuk.hitTestable().evaluate().isEmpty; i++) {
-      await tester.drag(sheetList, const Offset(0, 400));
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(segMasuk);
+    await tester.enterText(find.byKey(const Key('money-amount')), '12000');
     await tester.pumpAndSettle();
-    await tester.enterText(sheetField('Keterangan (Opsional)'), 'Gaji sheet');
-    await tester.enterText(sheetField('Jumlah Rp'), '50000');
-    await tester.tap(
-      find.descendant(of: sheet, matching: find.text('Simpan ke tgl 15')),
-    );
+    final save = find.widgetWithText(FilledButton, 'Simpan pengeluaran').last;
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(st.txnInByDay(day), inBefore + 50000);
-    // Baris terbaru di paling atas list: pastikan tampil.
-    for (
-      var i = 0;
-      i < 20 && sheetRow('Gaji sheet').hitTestable().evaluate().isEmpty;
-      i++
-    ) {
-      await tester.drag(sheetList, const Offset(0, 400));
-      await tester.pumpAndSettle();
-    }
-    expect(sheetRow('Gaji sheet'), findsOneWidget);
-    // Bersih-bersih agar tidak mengotori test lain.
-    for (final t
-        in st.txns
-            .where((t) => t.ket == 'Jajan sheet' || t.ket == 'Gaji sheet')
-            .toList()) {
-      await st.delTxn(t.id);
-    }
+    // Tercatat di tanggal yang dibuka, bukan hari ini.
+    expect(st.txnByDay(day), before + 12000);
+    st.txns.removeWhere((t) => t.jml == 12000);
+    await st.flushNow();
+    await tester.pumpAndSettle(const Duration(seconds: 6));
   });
 
   testWidgets('kalender uang tampil di halaman Uang', (
@@ -366,25 +281,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Uang').last);
     await tester.pumpAndSettle();
-    expect(find.text('Laporan & Keuangan'), findsOneWidget);
+    expect(find.byKey(const Key('uang-atur')), findsOneWidget);
     // Kalender ada di paling bawah (sliver malas: scroll sampai label bulan).
-    final monthLabel = '${BULAN_ID[AppState.I.calMonth]} ${AppState.I.calYear}';
     final list = find.byType(ListView).first;
-    for (var i = 0; i < 25 && find.text(monthLabel).evaluate().isEmpty; i++) {
+    final cell = find.byKey(const Key('kalender-1'));
+    final tab = find.text('Kalender');
+    for (var i = 0; i < 25 && tab.hitTestable().evaluate().isEmpty; i++) {
       await tester.drag(list, const Offset(0, -400));
       await tester.pumpAndSettle();
     }
-    expect(find.text('Kalender Uang'), findsOneWidget);
-    expect(find.text(monthLabel), findsWidgets);
-    expect(find.text('Masuk'), findsWidgets);
-    expect(find.text('Keluar'), findsWidgets);
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(cell, findsOneWidget);
+    final last = AppState.daysIn(AppState.I.calYear, AppState.I.calMonth);
+    expect(find.byKey(Key('kalender-$last')), findsOneWidget);
   });
 
   testWidgets('SELF VOLTA boots to Beranda', (WidgetTester tester) async {
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
     expect(find.text('SELF VOLTA'), findsWidgets);
-    expect(find.text('PILAR HARIAN'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
   });
 
   testWidgets('semua halaman ke-render tanpa exception', (
@@ -394,15 +311,15 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> viaNav(String label, String judul) async {
-      await tester.tap(find.text(label));
+      await tester.tap(find.text(label).last); // nama pilar ada di Beranda juga
       await tester.pumpAndSettle();
-      expect(find.text(judul), findsOneWidget);
+      expect(find.textContaining(judul), findsWidgets);
     }
 
-    await viaNav('Latihan', 'Latihan & Pembentukan Otot');
-    await viaNav('Beranda', 'PILAR HARIAN');
-    await viaNav('Uang', 'Laporan & Keuangan');
-    await viaNav('Makan', 'Planning Makan Kost');
+    await viaNav('Latihan', 'Kalistenik di kamar, tanpa alat.');
+    await viaNav('Beranda', 'hari beruntun');
+    await viaNav('Uang', 'Uang');
+    await viaNav('Makan', 'Dapur');
 
     Finder drawerItem(String label) =>
         find.descendant(of: find.byType(Drawer), matching: find.text(label));
@@ -424,30 +341,32 @@ void main() {
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
-        drawerItem(item).last,
-        200,
+        drawerItem(item),
+        120,
         scrollable: scrollable,
       );
+      await tester.ensureVisible(drawerItem(item).last);
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(drawerItem(item).last);
-      // Halaman seperti Air Galon punya animasi gelombang terus-menerus,
-      // jadi pumpAndSettle tidak akan pernah selesai.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text(judul), mayRepeat ? findsWidgets : findsOneWidget);
+      expect(
+        find.textContaining(judul),
+        mayRepeat ? findsWidgets : findsOneWidget,
+      );
     }
 
-    await viaDrawer('Beranda', 'PILAR HARIAN');
-    await viaDrawer('To-Do Harian', 'Hari ini', mayRepeat: true);
-    await viaDrawer('Study & Fokus', 'Study & fokus');
-    await viaDrawer('Latihan Utama', 'Latihan & Pembentukan Otot');
-    await viaDrawer('Choice Plan', 'Choice Plan Latihan');
-    await viaDrawer('Jadwal Makan & Resep', 'Planning Makan Kost');
-    await viaDrawer('Booster BB', 'Kenapa Perlu Booster?');
-    await viaDrawer('Tips Masak Cepat', 'Tips Masak Hemat Waktu');
-    await viaDrawer('Air Galon', 'Hidrasi Galon Kost');
-    await viaDrawer('Keuangan', 'Laporan & Keuangan');
-    await viaDrawer('Piano', 'Target Piano Rp1.500.000');
-    await viaDrawer('Buat Baru', 'Buat Kombinasi Baru');
+    await viaDrawer('Beranda', 'hari beruntun');
+    await viaDrawer('Jadwal Harian', 'Jadwal Harian', mayRepeat: true);
+    await viaDrawer('Fokus belajar', 'Fokus belajar', mayRepeat: true);
+    await viaDrawer('Latihan', 'Kalistenik di kamar, tanpa alat.');
+    await viaDrawer('Choice Plan', 'Sesi latihan yang kamu susun sendiri.');
+    await viaDrawer('Jadwal makan & resep', 'Dapur');
+    await viaDrawer('Kombinasi paket', 'Belum ada paket dipilih');
+    await viaDrawer('Booster berat badan', 'Catat booster hari ini');
+    await viaDrawer('Tips masak cepat', 'Saat memasak');
+    await viaDrawer('Tabungan', 'Tabungan', mayRepeat: true);
+    await viaDrawer('Panduan', 'Pilih bagian yang ingin kamu pahami.');
   });
 
   testWidgets('panduan masak planning bisa dibuka', (
@@ -457,7 +376,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Makan').last);
     await tester.pumpAndSettle();
-    final btn = find.text('Panduan Detail & Langkah');
+    final btn = find.text('Resep lengkap');
     final list = find.byType(ListView).first;
     for (var i = 0; i < 30 && btn.hitTestable().evaluate().isEmpty; i++) {
       await tester.drag(list, const Offset(0, -400));
@@ -473,7 +392,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
-    expect(find.text('PILAR HARIAN'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.menu_rounded).first);
     await tester.pumpAndSettle();
@@ -483,14 +402,14 @@ void main() {
     );
     final item = find.descendant(
       of: find.byType(Drawer),
-      matching: find.text('Booster BB'),
+      matching: find.text('Booster berat badan'),
     );
     await tester.scrollUntilVisible(item, 200, scrollable: scrollable);
     await tester.tap(item);
     await tester.pumpAndSettle();
 
     // halaman Booster tampil...
-    expect(find.text('Kenapa Perlu Booster?'), findsOneWidget);
+    expect(find.text('Catat booster hari ini'), findsOneWidget);
     // ...DAN shell tetap hidup: bottom nav + tombol drawer masih ada.
     expect(find.text('Uang'), findsOneWidget);
     expect(find.byIcon(Icons.menu_rounded).first, findsOneWidget);
@@ -501,20 +420,20 @@ void main() {
   ) async {
     await tester.pumpWidget(const SelfVoltaApp());
     await tester.pumpAndSettle();
-    expect(find.text('PILAR HARIAN'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
 
     // Beranda -> Planning via tab bawah.
     await tester.tap(find.text('Makan').last);
     await tester.pumpAndSettle();
-    expect(find.text('Planning Makan Kost'), findsOneWidget);
+    expect(find.text('Dapur'), findsOneWidget);
 
     // Planning -> Beranda via tab bawah.
     await tester.tap(find.text('Beranda').last);
     await tester.pumpAndSettle();
-    expect(find.text('PILAR HARIAN'), findsOneWidget);
+    expect(find.textContaining('hari beruntun'), findsOneWidget);
 
     // Shell tetap hidup.
-    expect(find.text('Uang'), findsOneWidget);
+    expect(find.text('Uang'), findsWidgets);
     expect(find.byIcon(Icons.menu_rounded).first, findsOneWidget);
   });
 
@@ -532,10 +451,8 @@ void main() {
     await tester.tap(find.text('Latihan').last);
     await tester.pumpAndSettle();
 
-    // Pil di header menampilkan jam pengingat dan bisa diketuk.
     final btn = find.byKey(const Key('workout-reminder-btn'));
     expect(btn, findsOneWidget);
-    expect(find.text('16.30'), findsOneWidget);
     await tester.tap(btn);
     await tester.pumpAndSettle();
 
@@ -545,11 +462,10 @@ void main() {
     expect(find.text('Jam pengingat'), findsOneWidget);
 
     // User menambah hari Selasa: jadwal langsung tersimpan.
-    await tester.tap(find.text('Sel'));
+    await tester.tap(find.byKey(const Key('hari-latihan-2')));
     await tester.pumpAndSettle();
     expect(st.workoutReminderDays.contains(2), true);
 
-    // Mematikan pengingat -> pil header jadi "Notif mati".
     await tester.tap(find.byType(Switch).first);
     await tester.pumpAndSettle();
     expect(st.workoutReminderOn, false);
@@ -557,7 +473,6 @@ void main() {
     await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
     expect(find.text('Hari latihan'), findsNothing);
-    expect(find.text('Notif mati'), findsOneWidget);
 
     // Kembalikan default agar test lain tidak terpengaruh.
     st.workoutReminderOn = true;

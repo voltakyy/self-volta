@@ -46,68 +46,6 @@ class AppIcon extends StatelessWidget {
   }
 }
 
-/// Logo SELF VOLTA bergaya "Kinetic Volt": squircle gelap premium dengan
-/// huruf V miring bergradien cyan→amber dan glow tipis. Dipakai di AppBar,
-/// drawer, dan profil — satu glow per elemen.
-class VLogo extends StatelessWidget {
-  final double size;
-  final double fontSize;
-  const VLogo({super.key, this.size = 26, this.fontSize = 15});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(math.min(14, size * .42)),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-        ),
-        border: Border.all(color: const Color(0x3338BDF8)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF38BDF8).withValues(alpha: .30),
-            blurRadius: size * .52,
-            spreadRadius: size * .03,
-          ),
-          BoxShadow(
-            color: const Color(0xFFF59E0B).withValues(alpha: .16),
-            blurRadius: size * .34,
-            offset: Offset(0, size * .10),
-          ),
-        ],
-      ),
-      child: ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF38BDF8), Color(0xFF22D3EE), Color(0xFFF59E0B)],
-          stops: [0, .42, 1],
-        ).createShader(rect),
-        child: Transform.translate(
-          offset: Offset(0, -size * .015),
-          child: Text(
-            'V',
-            style: TextStyle(
-              fontFamily: 'Manrope',
-              fontWeight: FontWeight.w900,
-              fontStyle: FontStyle.italic,
-              fontSize: fontSize,
-              height: 1.0,
-              letterSpacing: -1.2,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Pembungkus tap "menonjol" (StarChart: animate interactive moments).
 /// Ditekan → mengecil ke 0.94; dilepas → memantul balik melewati 1.0
 /// (elastic) lalu settle. Satu-satunya sumber onTap adalah InkWell di dalam
@@ -194,40 +132,34 @@ class SecHead extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final c = accOf(page);
-    return ExcludeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Icon(icon, size: 19, color: c),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppText.pageTitle),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: AppText.secondary.copyWith(fontSize: 13),
-                    ),
-                  ],
-                ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 4, 0, 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppText.pageTitle.copyWith(
+                  fontSize: 26,
+                  height: 1.12,
+                  letterSpacing: -.9,
+                ),
               ),
-            ),
-            if (action != null) ...[const SizedBox(width: 8), action!],
-          ],
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(subtitle, style: AppText.secondary.copyWith(fontSize: 13)),
+              ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
+        if (action != null) ...[const SizedBox(width: 8), action!],
+      ],
+    ),
+  );
 }
 
 class SoftCard extends StatelessWidget {
@@ -634,42 +566,28 @@ class InfoCard extends StatelessWidget {
   }
 }
 
-/// Label kecil uppercase dengan garis rambut horizontal di kanan.
+/// Judul kecil di atas daftar langkah atau catatan.
 class _RuleLabel extends StatelessWidget {
   final String text;
   const _RuleLabel(this.text);
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Flexible(
-          child: Text(
-            text.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Manrope',
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
-              letterSpacing: 0.9,
-              color: Star.star,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        const Expanded(
-          child: Divider(height: 1, thickness: 1, color: Star.line),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Text(
+    text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(
+      fontFamily: 'Manrope',
+      fontSize: 14,
+      fontWeight: FontWeight.w800,
+      height: 1.3,
+      color: Star.ink,
+    ),
+  );
 }
 
 /// Catatan pinggir: penjelas yang menempel pada konten — datar, tanpa kartu,
-/// tanpa ikon hias, tanpa bayangan. Label uppercase ditutup garis rambut
-/// horizontal; body rata dengan konten, bukan menjorok seperti kutipan.
+/// tanpa ikon hias, tanpa bayangan.
 class MarginNote extends StatelessWidget {
   final String body;
   final String? label;
@@ -731,13 +649,12 @@ class RecipeSteps extends StatelessWidget {
         if (i > 0) children.add(const SizedBox(height: 10));
         children.add(
           Text(
-            section.toUpperCase(),
+            section,
             style: const TextStyle(
               fontFamily: 'Manrope',
-              fontSize: 9,
+              fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              height: 1.2,
-              letterSpacing: 0.9,
+              height: 1.3,
               color: Star.mut,
             ),
           ),

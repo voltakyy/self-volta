@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../store.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 import '../widgets.dart';
 
 class BoosterPage extends StatelessWidget {
@@ -26,251 +27,62 @@ class BoosterPage extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
             children: [
-              // --------------------------------------------------------------
-              // 1. HERO HEADER: SAINS BOOSTER BERAT BADAN & MACRO SURPLUS
-              // --------------------------------------------------------------
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: Neu.raised(r: 22, d: 6),
+              const PageHead(
+                'Booster',
+                subtitle: 'Tambahan makan supaya berat badan naik.',
+              ),
+              Panel(
+                radius: 24,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Star.ink.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.bolt_rounded,
-                                  size: 15,
-                                  color: Star.star,
-                                ),
-                                SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    'Strategi Bulking Kost',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'Manrope',
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Star.ink,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        InkWell(
-                          onTap: () {
-                            iosTapBuzz();
-                            st.toggleBoosterDay(currentDay);
-                            if (!hasBoosterLogged) {
-                              st.addXp(20);
-                              triumphBuzz();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Booster hari ini dicatat! (+20 XP)',
-                                  ),
-                                  backgroundColor: Star.star,
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: hasBoosterLogged
-                                  ? Star.success
-                                  : Star.ink.withValues(alpha: 0.07),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  hasBoosterLogged
-                                      ? Icons.check_circle_rounded
-                                      : Icons.radio_button_unchecked_rounded,
-                                  size: 13,
-                                  color: Star.ink,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  hasBoosterLogged
-                                      ? 'Tercatat Hari Ini'
-                                      : 'Catat Booster',
-                                  style: const TextStyle(
-                                    fontFamily: 'Manrope',
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Star.ink,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      '+1.110 kkal',
+                      style: sv(34, w: FontWeight.w800, ls: -1.4, h: 1.15, tab: true),
+                    ),
+                    Text(
+                      '33 g protein, sekitar Rp10.900 sehari',
+                      style: sv(14, w: FontWeight.w600, c: Star.mut, h: 1.4),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Makan pokok kos biasanya hanya sekitar 1.260 kkal. Kebutuhanmu ${st.dailyCalories} kkal, jadi sisanya perlu ditambah dari sini.',
+                      style: sv(14, h: 1.5),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
-                      'Kenapa Perlu Booster?',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Star.ink,
+                    FilledButton.icon(
+                      key: const Key('booster-catat'),
+                      onPressed: () {
+                        st.toggleBoosterDay(currentDay);
+                        if (!hasBoosterLogged) {
+                          st.claimXp('booster', 20);
+                          triumphBuzz();
+                          svToast(context, 'Booster tercatat, Rp10.900 masuk ke Uang');
+                        } else {
+                          iosTapBuzz();
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: hasBoosterLogged
+                            ? Star.sunken
+                            : Star.ink,
+                        foregroundColor: hasBoosterLogged
+                            ? Star.ink
+                            : Colors.white,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Pola makan pokok kost hanya memberi ~1.260 kkal. Untuk menaikkan berat badan dan membentuk otot kalistenik tebal, tubuh wajib surplus hingga ~2.370 kkal & 75-80g protein murni.',
-                      style: TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 11.5,
-                        color: Star.ink,
-                        height: 1.45,
+                      icon: Icon(
+                        hasBoosterLogged
+                            ? Icons.check_circle_rounded
+                            : Icons.bolt_rounded,
+                        size: 20,
                       ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Macro Surplus Metrics Display
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 12,
-                        horizontal: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              children: [
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '+1.110 kkal',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontFamily: 'Manrope',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Star.star,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Surplus Kalori',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Manrope',
-                                    fontSize: 9.5,
-                                    color: Star.mut,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            '|',
-                            style: TextStyle(color: Star.line, fontSize: 20),
-                          ),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '+33g Protein',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontFamily: 'Manrope',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Star.ink,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Massa Otot',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Manrope',
-                                    fontSize: 9.5,
-                                    color: Star.mut,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            '|',
-                            style: TextStyle(color: Star.line, fontSize: 20),
-                          ),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    'Rp 10.900',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontFamily: 'Manrope',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: Star.success,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Biaya per Hari',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Manrope',
-                                    fontSize: 9.5,
-                                    color: Star.mut,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      label: FittedBox(
+                        child: Text(
+                          hasBoosterLogged
+                              ? 'Sudah dicatat hari ini'
+                              : 'Catat booster hari ini',
+                        ),
                       ),
                     ),
                   ],

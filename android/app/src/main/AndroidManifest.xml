@@ -22,7 +22,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <application
-        android:label="self_volta"
+        android:label="Self Volta"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

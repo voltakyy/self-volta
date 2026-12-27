@@ -47,6 +47,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
 
     final st = AppState.I;
     st.todos = [
@@ -86,8 +89,8 @@ void main() {
     expect(find.text('Rapikan meja'), findsOneWidget);
     expect(find.text('04.00'), findsOneWidget);
     expect(find.text('06.00'), findsOneWidget);
-    expect(find.text('3 tersisa'), findsOneWidget);
-    expect(find.text('Tanpa jam'), findsOneWidget);
+    expect(find.text('3 tugas lagi'), findsOneWidget);
+    expect(find.text('Kapan saja'), findsOneWidget);
 
     final y1 = tester.getTopLeft(find.byKey(const Key('jadwal-task-1'))).dy;
     final y2 = tester.getTopLeft(find.byKey(const Key('jadwal-task-2'))).dy;
@@ -98,7 +101,7 @@ void main() {
 
     final bangun = st.todos.firstWhere((t) => t.id == 1);
     expect(bangun.done, true);
-    expect(find.text('Selesai · 1'), findsOneWidget);
+    expect(find.text('1 selesai'), findsOneWidget);
     expect(find.text('Bangun pagi'), findsNothing);
   });
 
@@ -108,6 +111,9 @@ void main() {
     final loader = FontLoader('Manrope')
       ..addFont(rootBundle.load('assets/fonts/Manrope-Variable.ttf'));
     await loader.load();
+    await (FontLoader('Fredoka')
+          ..addFont(rootBundle.load('assets/fonts/Fredoka-Variable.ttf')))
+        .load();
 
     tester.view.physicalSize = const Size(320, 700);
     tester.view.devicePixelRatio = 1.0;
@@ -135,8 +141,13 @@ void main() {
     await tester.tap(find.byKey(const Key('jadwal-add')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tugas baru'), findsOneWidget);
-    expect(find.text('Nada alarm kustom'), findsOneWidget);
+    expect(find.text('Tugas'), findsOneWidget);
+    expect(find.text('Alarm'), findsOneWidget);
+    expect(find.text('Jam & pengingat'), findsOneWidget);
+
+    await tester.tap(find.text('Alarm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nada alarm'), findsOneWidget);
     expect(find.text('Pilih audio dari HP'), findsOneWidget);
 
     // Tutup sheet agar timer save/animasi tidak tertinggal.

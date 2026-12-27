@@ -9,10 +9,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../tour/tour.dart';
+import '../services/focus_timer.dart';
 import '../store.dart';
 import '../widgets.dart';
-import 'todo_page.dart';
+import 'task_editor.dart';
 import '../theme.dart';
+import '../ui_kit.dart';
 
 class StudyPage extends StatefulWidget {
   const StudyPage({super.key});
@@ -22,84 +25,60 @@ class StudyPage extends StatefulWidget {
 }
 
 class _StudyPageState extends State<StudyPage> {
-  static const _presets = [15, 25, 50];
+  final _t = FocusTimer.I;
+  late int _seen = _t.finished;
 
-  int _preset = 25;
-  int _remaining = 25 * 60;
-  bool _running = false;
-  Timer? _tick;
-  int? _subjectId;
+  @override
+  void initState() {
+    super.initState();
+    _t.addListener(_onTimer);
+  }
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _t.removeListener(_onTimer);
     super.dispose();
   }
 
-  int? get _activeSubject {
-    final subs = AppState.I.studySubjects;
-    if (subs.isEmpty) return null;
-    if (_subjectId != null && subs.any((s) => s.id == _subjectId)) {
-      return _subjectId;
+  void _onTimer() {
+    if (!mounted) return;
+    if (_t.finished != _seen) {
+      _seen = _t.finished;
+      triumphBuzz();
+      _toast('Sesi ${_t.preset} menit tercatat.');
     }
-    return subs.first.id;
+    setState(() {});
   }
 
   void _select(int id) {
     iosTapBuzz();
-    setState(() => _subjectId = id);
+    if (!_t.pick(id)) _toast('Akhiri dulu sesi yang sedang berjalan.');
   }
 
   void _setPreset(int min) {
     iosTapBuzz();
-    _tick?.cancel();
-    setState(() {
-      _preset = min;
-      _remaining = min * 60;
-      _running = false;
-    });
+    if (_t.started) {
+      _toast('Akhiri dulu sesi yang sedang berjalan.');
+      return;
+    }
+    _t.setPreset(min);
   }
 
   void _startPause() {
     iosTapBuzz();
-    if (_running) {
-      _tick?.cancel();
-      setState(() => _running = false);
-      return;
-    }
-    if (AppState.I.studySubjects.isEmpty) {
+    if (_t.running) {
+      _t.pause();
+    } else if (_t.subject == null) {
       _toast('Tambah mata pelajaran dulu untuk mencatat sesi.');
-      return;
+    } else {
+      _t.start();
     }
-    setState(() => _running = true);
-    _tick?.cancel();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _remaining--);
-      if (_remaining <= 0) _finish();
-    });
   }
 
-  void _reset() {
-    _tick?.cancel();
-    setState(() {
-      _running = false;
-      _remaining = _preset * 60;
-    });
-  }
-
-  Future<void> _finish() async {
-    _tick?.cancel();
-    final id = _activeSubject;
-    setState(() {
-      _running = false;
-      _remaining = _preset * 60;
-    });
-    if (id == null) return;
-    triumphBuzz();
-    await AppState.I.logStudy(id, _preset);
-    if (!mounted) return;
-    _toast('Sesi $_preset menit tercatat.');
+  /// Menit yang sudah dijalani tidak dibuang diam-diam.
+  Future<void> _reset() async {
+    final m = await _t.stopAndLog();
+    if (mounted && m > 0) _toast('$m menit tercatat.');
   }
 
   void _toast(String copy) {
@@ -208,26 +187,33 @@ class _StudyPageState extends State<StudyPage> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: _FocusCard(
-                  timer: _timerLabel(),
-                  progress: 1 - (_remaining / (_preset * 60)),
-                  running: _running,
-                  subjects: subs,
-                  activeId: _activeSubject,
-                  preset: _preset,
-                  presets: _presets,
-                  onPreset: _setPreset,
-                  onSubject: _select,
-                  onStartPause: _startPause,
-                  onReset: _reset,
-                  onAddSubject: _addSubject,
+                child: TourSpot(
+                  'tur-timer',
+                  child: _FocusCard(
+                    timer: _t.label,
+                    progress: _t.progress,
+                    running: _t.running,
+                    subjects: subs,
+                    activeId: _t.subject,
+                    preset: _t.preset,
+                    presets: FocusTimer.presets,
+                    onPreset: _setPreset,
+                    onSubject: _select,
+                    onStartPause: _startPause,
+                    onReset: _reset,
+                    onAddSubject: _addSubject,
+                  ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: _WeekChart(minutes: last7),
+                child: TourSpot(
+                  'tur-grafik',
+                  child: _WeekChart(minutes: last7),
+                ),
               ),
               Padding(
+                key: const Key('tur-mapel'),
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
                 child: Row(
                   children: [
@@ -361,12 +347,6 @@ class _StudyPageState extends State<StudyPage> {
       },
     );
   }
-
-  String _timerLabel() {
-    final m = (_remaining ~/ 60).toString().padLeft(2, '0');
-    final s = (_remaining % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
 }
 
 // ============================================================================
@@ -393,59 +373,17 @@ class _StudyHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Star.bg,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
-        boxShadow: Neu.shadows(d: 6),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Star.ink.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.school_rounded,
-                  size: 16,
-                  color: Star.ink,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Study & fokus',
-                  maxLines: 2,
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Star.ink,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  '$sessionsToday sesi hari ini',
-                  maxLines: 2,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 11,
-                    color: Star.mut,
-                  ),
-                ),
-              ),
-            ],
+          PageHead(
+            'Fokus belajar',
+            subtitle: sessionsToday == 0
+                ? 'Belum ada sesi hari ini.'
+                : '$sessionsToday sesi selesai hari ini.',
           ),
-          const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -767,7 +705,7 @@ class _FocusCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: const Text('Reset timer'),
+                        child: const Text('Akhiri sesi'),
                       ),
                     ),
                   ],
