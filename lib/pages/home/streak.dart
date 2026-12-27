@@ -95,10 +95,11 @@ class StreakStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = AppState.I;
+    final sky = PulauSkyTheme.of(now);
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 6),
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 10),
           child: Row(
             children: [
               Expanded(
@@ -113,23 +114,28 @@ class StreakStrip extends StatelessWidget {
                     onTap: () => showStreakSheet(context),
                     child: Row(
                       children: [
-                        Flame(size: 52, lit: st.activeToday),
-                        const SizedBox(width: 14),
+                        Flame(size: 46, lit: st.activeToday),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  '${st.streak} hari beruntun',
-                                  style: fr(26, w: 700, c: Colors.white),
+                              SizedBox(
+                                height: 30,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '${st.streak} hari beruntun',
+                                    style: fr(24, w: 700, c: sky.onSky),
+                                  ),
                                 ),
                               ),
                               Text(
                                 streakStatus(st),
-                                style: fr(15, c: Colors.white),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: fr(14, c: sky.onSkyMuted),
                               ),
                             ],
                           ),
@@ -144,7 +150,7 @@ class StreakStrip extends StatelessWidget {
             ],
           ),
         ),
-        _lamps(st),
+        _dayPills(st, sky),
       ],
     );
   }
@@ -191,39 +197,98 @@ class StreakStrip extends StatelessWidget {
     ),
   );
 
-  Widget _lamps(AppState st) {
-    const dip = 22.0;
-    return CustomPaint(
-      painter: const _WirePainter(dip),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(9, 0, 9, 4),
+  Widget _dayPills(AppState st, PulauSkyTheme sky) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < 7; i++)
               Expanded(
                 child: Builder(
                   builder: (_) {
                     final d = DateTime(now.year, now.month, now.day - 6 + i);
-                    final x = (i + .5) / 7;
                     final on = st.pillarsOn(_key(d)).isNotEmpty;
-                    return Padding(
-                      padding: EdgeInsets.only(top: 4 * dip * x * (1 - x)),
-                      child: Semantics(
-                        label:
-                            '${_dayShort[d.weekday - 1]}, ${on ? 'ada catatan' : 'kosong'}',
-                        excludeSemantics: true,
+                    final today = i == 6;
+                    return Semantics(
+                      label:
+                          '${_dayShort[d.weekday - 1]}, ${on ? 'ada catatan' : 'kosong'}',
+                      excludeSemantics: true,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        decoration: BoxDecoration(
+                          color: today
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                          border: today
+                              ? Border.all(
+                                  color: Colors.white.withValues(alpha: 0.5),
+                                  width: 1.2,
+                                )
+                              : null,
+                        ),
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            DayBulb(size: 40, on: on, today: i == 6),
-                            const SizedBox(height: 2),
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: on
+                                    ? const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFFFDE68A),
+                                          Color(0xFFF59E0B),
+                                          Color(0xFFD97706),
+                                        ],
+                                      )
+                                    : null,
+                                color: on
+                                    ? null
+                                    : Colors.white.withValues(alpha: 0.12),
+                                border: Border.all(
+                                  color: on
+                                      ? const Color(0xFFFEF3C7)
+                                      : Colors.white.withValues(alpha: 0.28),
+                                  width: 1.3,
+                                ),
+                                boxShadow: on
+                                    ? const [
+                                        BoxShadow(
+                                          color: Color(0xFF92400E),
+                                          offset: Offset(0, 2),
+                                          blurRadius: 0,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: on
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: Color(0xFF0B213A),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(height: 4),
                             FittedBox(
                               child: Text(
                                 _dayShort[d.weekday - 1],
                                 style: fr(
-                                  14,
-                                  w: i == 6 ? 700 : 500,
-                                  c: Colors.white,
+                                  12,
+                                  w: today ? 700 : 500,
+                                  c: today ? Colors.white : sky.onSkyMuted,
                                 ),
                               ),
                             ),
@@ -239,23 +304,6 @@ class StreakStrip extends StatelessWidget {
       ),
     );
   }
-}
-
-class _WirePainter extends CustomPainter {
-  final double dip;
-  const _WirePainter(this.dip);
-  @override
-  void paint(Canvas c, Size s) => c.drawPath(
-    Path()
-      ..moveTo(0, 2)
-      ..quadraticBezierTo(s.width / 2, 2 + dip * 2, s.width, 2),
-    Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3,
-  );
-  @override
-  bool shouldRepaint(_WirePainter o) => false;
 }
 
 const _pillarInfo = {
