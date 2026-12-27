@@ -471,7 +471,7 @@ class NavRow extends StatelessWidget {
   );
 }
 
-/// Pilihan tunggal berderet (segmented).
+/// Pilihan tunggal berderet (segmented) dengan indikator pill geser mulus.
 class Segments<T> extends StatelessWidget {
   final List<(T, String)> items;
   final T value;
@@ -484,50 +484,123 @@ class Segments<T> extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(3),
-    decoration: BoxDecoration(
-      color: Star.sunken,
-      borderRadius: BorderRadius.circular(13),
-    ),
-    child: Row(
-      children: [
-        for (final (v, label) in items)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: v == value,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  iosTapBuzz();
-                  onPick(v);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  constraints: const BoxConstraints(minHeight: 38),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+  Widget build(BuildContext context) {
+    final idx = items.indexWhere((e) => e.$1 == value);
+    final sel = idx < 0 ? 0 : idx;
+    final alignX = items.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * sel / (items.length - 1));
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Star.sunken,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              alignment: Alignment(alignX, 0),
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              child: FractionallySizedBox(
+                widthFactor: items.isEmpty ? 1 : 1 / items.length,
+                heightFactor: 1,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: v == value ? Star.surface : Colors.transparent,
+                    color: Star.surface,
                     borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      style: sv(
-                        13,
-                        w: v == value ? FontWeight.w800 : FontWeight.w600,
-                        c: v == value ? Star.ink : Star.mut,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x120F172A),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-      ],
+          Row(
+            children: [
+              for (final (v, label) in items)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: v == value,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        iosTapBuzz();
+                        onPick(v);
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 38),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOut,
+                              style: sv(
+                                13,
+                                w: v == value ? FontWeight.w800 : FontWeight.w600,
+                                c: v == value ? Star.ink : Star.mut,
+                              ),
+                              child: Text(label),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Transisi konten halus saat berpindah tab/submenu agar tidak lompat mendadak.
+class SegmentReveal extends StatelessWidget {
+  final Widget child;
+  final Duration duration;
+  const SegmentReveal({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 220),
+  });
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+    duration: duration,
+    curve: Curves.easeOutCubic,
+    alignment: Alignment.topCenter,
+    child: AnimatedSwitcher(
+      duration: duration,
+      reverseDuration: const Duration(milliseconds: 150),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (c, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.025),
+            end: Offset.zero,
+          ).animate(a),
+          child: c,
+        ),
+      ),
+      child: child,
     ),
   );
 }
