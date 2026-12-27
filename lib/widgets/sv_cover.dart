@@ -18,58 +18,64 @@ class SvCover extends StatelessWidget {
   const SvCover({super.key, this.radius = 28, this.editable = true});
 
   @override
-  Widget build(BuildContext context) {
-    final img = AppState.I.cover;
-    const art = SizedBox.expand(child: CustomPaint(painter: CoverArt()));
-    final pic = ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: AspectRatio(
-        aspectRatio: aspect,
-        child: img == null
-            ? art
-            : Image.memory(
-                img,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => art,
-              ),
-      ),
-    );
-    if (!editable) return pic;
-    return Semantics(
-      button: true,
-      label: 'Ganti banner',
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const Key('banner'),
-        onTap: () => showCoverSheet(context),
-        child: Stack(
-          children: [
-            pic,
-            Positioned(
-              right: 10,
-              top: 10,
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF101B31), width: 2),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) {
+      final img = AppState.I.cover;
+      const art = SizedBox.expand(child: CustomPaint(painter: CoverArt()));
+      final pic = ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: AspectRatio(
+          aspectRatio: aspect,
+          child: img == null
+              ? art
+              : Image.memory(
+                  img,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => art,
                 ),
-                child: const Icon(
-                  Icons.wallpaper_rounded,
-                  size: 19,
-                  color: Color(0xFF101B31),
-                ),
-              ),
-            ),
-          ],
         ),
-      ),
-    );
-  }
+      );
+      if (!editable) return pic;
+      return Semantics(
+        button: true,
+        label: 'Ganti banner',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: const Key('banner'),
+          onTap: () => showCoverSheet(context),
+          child: Stack(
+            children: [
+              pic,
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFF101B31),
+                      width: 2,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.wallpaper_rounded,
+                    size: 19,
+                    color: Color(0xFF101B31),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 Future<void> showCoverSheet(BuildContext context) async {
