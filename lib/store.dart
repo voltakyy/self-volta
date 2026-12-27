@@ -365,6 +365,8 @@ class SvTask {
   final int pri; // 0 Santai | 1 Sedang | 2 Penting
   final String date;
   final int timeMin;
+  /// Menit selesai opsional untuk Rentang Aktivitas (-1 = tanpa rentang).
+  final int endTimeMin;
   final bool reminder, done;
 
   /// Nada pengingat khusus tugas. String kosong = ikut setelan global.
@@ -396,6 +398,7 @@ class SvTask {
     this.pri = 0,
     this.date = '',
     this.timeMin = -1,
+    this.endTimeMin = -1,
     this.reminder = false,
     this.done = false,
     this.sound = '',
@@ -416,6 +419,7 @@ class SvTask {
     int? pri,
     String? date,
     int? timeMin,
+    int? endTimeMin,
     bool? reminder,
     bool? done,
     String? sound,
@@ -434,6 +438,7 @@ class SvTask {
     pri: pri ?? this.pri,
     date: date ?? this.date,
     timeMin: timeMin ?? this.timeMin,
+    endTimeMin: endTimeMin ?? this.endTimeMin,
     reminder: reminder ?? this.reminder,
     done: done ?? this.done,
     sound: sound ?? this.sound,
@@ -454,6 +459,7 @@ class SvTask {
     'p': pri,
     'd': date,
     'tm': timeMin,
+    if (endTimeMin >= 0) 'etm': endTimeMin,
     'r': reminder,
     'x': xp,
     'snd': sound,
@@ -474,6 +480,7 @@ class SvTask {
     pri: j['p'] as int? ?? 0,
     date: j['d'] as String? ?? '',
     timeMin: j['tm'] as int? ?? -1,
+    endTimeMin: j['etm'] as int? ?? -1,
     reminder: j['r'] == true,
     done: j['ok'] == true,
     sound: j['snd'] as String? ?? '',
@@ -792,6 +799,36 @@ class AppState extends ChangeNotifier {
   String prayerPreCustomUri = '';
   int prayerChannelGen = 0;
 
+  // ---- musik latar (BGM) ----
+  bool bgmEnabled = true;
+  // TODO(release): Ganti `android/app/src/main/res/raw/bgm_default.mp3`
+  // sebelum rilis publik! File sementara diambil dari:
+  // https://youtu.be/CHKfXKt4H5k?si=19CGPR9iOODn7V6T (cek hak cipta).
+  double bgmVolume = 0.75;
+  String bgmCustomName = '';
+  String bgmCustomUri = '';
+
+  Future<void> setBgmPrefs({
+    bool? enabled,
+    double? volume,
+    String? customName,
+    String? customUri,
+  }) async {
+    if (enabled != null) bgmEnabled = enabled;
+    if (volume != null) bgmVolume = volume.clamp(0.0, 1.0);
+    if (customName != null) bgmCustomName = customName.trim();
+    if (customUri != null) bgmCustomUri = customUri.trim();
+    if (bgmEnabled) {
+      unawaited(
+        AlarmAudio.startBgm(customUri: bgmCustomUri, volume: bgmVolume),
+      );
+    } else {
+      unawaited(AlarmAudio.stopBgm());
+    }
+    notifyListeners();
+    await save();
+  }
+
   static const prayerSounds = [
     'adzan_mekkah_rost',
     'adzan_madinah',
@@ -1050,6 +1087,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteStudySubject(int id) async {
     studySubjects = studySubjects.where((s) => s.id != id).toList();
     studySessions = studySessions.where((s) => s.subjectId != id).toList();
+    AlarmAudio.playDelete();
     await _syncStudy();
   }
 
@@ -1100,6 +1138,7 @@ class AppState extends ChangeNotifier {
       for (final x in studySessions)
         if (!identical(x, s)) x,
     ];
+    AlarmAudio.playDelete();
     await _syncStudy();
   }
 
@@ -1310,6 +1349,7 @@ class AppState extends ChangeNotifier {
     if (i < 0) return;
     final old = waterLog[i];
     waterLog = List.of(waterLog)..removeAt(i);
+    AlarmAudio.playDelete();
     await setWaterMlToday(waterMlToday - old.ml);
   }
 
@@ -1612,6 +1652,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteActivity(String id) async {
     final i = activities.indexWhere((a) => a.id == id);
     if (i < 0) return;
+    AlarmAudio.playDelete();
     final a = activities.removeAt(i);
     final key = _xpKeyOf(a.type);
     if (a.date == todayKey && isClaimed(key)) {
@@ -2073,6 +2114,10 @@ class AppState extends ChangeNotifier {
     prayerNotifCustomName = (j['prayerNotifCustomName'] as String? ?? '').trim();
     prayerNotifCustomUri = (j['prayerNotifCustomUri'] as String? ?? '').trim();
     prayerChannelGen = j['prayerChannelGen'] as int? ?? 0;
+    bgmEnabled = j['bgmEnabled'] as bool? ?? true;
+    bgmVolume = ((j['bgmVolume'] as num?)?.toDouble() ?? 0.75).clamp(0.0, 1.0);
+    bgmCustomName = (j['bgmCustomName'] as String? ?? '').trim();
+    bgmCustomUri = (j['bgmCustomUri'] as String? ?? '').trim();
     _configureNotif();
     studySubjects = (j['studySubjects'] as List? ?? [])
         .map((e) => StudySubject.fromJson(e as Map<String, dynamic>))
@@ -2226,6 +2271,10 @@ class AppState extends ChangeNotifier {
     'prayerNotifCustomName': prayerNotifCustomName,
     'prayerNotifCustomUri': prayerNotifCustomUri,
     'prayerChannelGen': prayerChannelGen,
+    'bgmEnabled': bgmEnabled,
+    'bgmVolume': bgmVolume,
+    'bgmCustomName': bgmCustomName,
+    'bgmCustomUri': bgmCustomUri,
     'studySubjects': studySubjects.map((s) => s.toJson()).toList(),
     'studySessions': studySessions.map((s) => s.toJson()).toList(),
     'xp': xp,
@@ -2237,6 +2286,7 @@ class AppState extends ChangeNotifier {
   /// `await`; Future yang dikembalikan tetap selesai setelah data BENAR-
   /// BENAR tertulis ke disk, jadi `await save()` di titik penting sah.
   Future<void> save() {
+    notifyListeners();
     _saveDebounce?.cancel();
     final completer = Completer<void>();
     _writeWaiters.add(completer);
@@ -2250,6 +2300,7 @@ class AppState extends ChangeNotifier {
   /// Tulis **sekarang** tanpa menunggu debounce. Wajib di-`await` untuk
   /// data yang tidak boleh hilang: transaksi keuangan, reset, impor.
   Future<void> flushNow() {
+    notifyListeners();
     _saveDebounce?.cancel();
     _saveDebounce = null;
     final completer = Completer<void>();
@@ -2603,6 +2654,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteWorkoutLog(int id) async {
     final i = workoutLogs.indexWhere((l) => l.id == id);
     if (i < 0) return;
+    AlarmAudio.playDelete();
     final gone = workoutLogs.removeAt(i);
     final (key, _) = workoutXpOf(gone.plan);
     // XP jenis sesi ini hanya bertahan bila masih ada sesi lain yang layak.
@@ -2876,7 +2928,7 @@ class AppState extends ChangeNotifier {
   ];
 
   /// Hapus Txn + sinkronkan state yang bergantung padanya (anti ORPHAN_LATCH).
-  Future<void> delTxn(int id) async {
+  Future<void> delTxn(int id, {bool playSound = true}) async {
     txns.removeWhere((t) => t.id == id);
     savings.removeWhere((d) => d.txnId != 0 && d.txnId == id);
     if (id == bumbuTxnId && bumbuTxnId != -1) {
@@ -2893,6 +2945,7 @@ class AppState extends ChangeNotifier {
     if (!left.any((t) => t.isSaving)) _unclaimXp('tabung');
     if (!left.any((t) => t.isIncome || t.isExpense)) _unclaimXp('catat_uang');
     recalculateStreak();
+    if (playSound) AlarmAudio.playDelete();
     await flushNow();
   }
 
@@ -2902,8 +2955,9 @@ class AppState extends ChangeNotifier {
       for (final t in txns)
         if (t.bln == bln) t.id,
     ]) {
-      await delTxn(id);
+      await delTxn(id, playSound: false);
     }
+    AlarmAudio.playDelete();
   }
 
   Future<void> clearTxns() async {
@@ -2919,6 +2973,7 @@ class AppState extends ChangeNotifier {
     _unclaimXp('tabung');
     _unclaimXp('catat_uang');
     recalculateStreak();
+    AlarmAudio.playDelete();
     await flushNow();
   }
 
@@ -2937,6 +2992,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> delNote(int id) async {
     mealNotes.removeWhere((n) => n.id == id);
+    AlarmAudio.playDelete();
     await save();
   }
 
@@ -3170,6 +3226,7 @@ class AppState extends ChangeNotifier {
       await delTxn(d.txnId);
     } else {
       savings.removeAt(i);
+      AlarmAudio.playDelete();
       await flushNow();
     }
     return true;
@@ -3282,6 +3339,7 @@ class AppState extends ChangeNotifier {
     todos.removeWhere((t) => t.id == id);
     _unclaimXp('todo_${id}_$todayKey');
     recalculateStreak();
+    AlarmAudio.playDelete();
     await save();
     unawaited(TodoNotif.cancel(id));
   }
@@ -3656,6 +3714,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> delCombo(int id) async {
     combos.removeWhere((c) => c.id == id);
+    AlarmAudio.playDelete();
     await save();
   }
 }
