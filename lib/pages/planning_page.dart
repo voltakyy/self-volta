@@ -499,56 +499,59 @@ class _PlanningPageState extends State<PlanningPage> {
                 child: ListView(
                   controller: _scrollController,
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
                   children: [
-                    // === TAB 0: MENU HARI INI (FOKUS HARIAN, CEPAT & RINGKAS) ===
-                    if (_activePlanningTab == 0) ...[
-                      // Strip 7 Hari Mingguan
-                      TourSpot('tur-hari', child: _build7DaysSelector()),
-                      const SizedBox(height: 14),
+                    SegmentReveal(
+                      child: Column(
+                        key: ValueKey<int>(_activePlanningTab),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // === TAB 0: MENU HARI INI (FOKUS HARIAN, CEPAT & RINGKAS) ===
+                          if (_activePlanningTab == 0) ...[
+                            // Strip 7 Hari Mingguan
+                            TourSpot('tur-hari', child: _build7DaysSelector()),
+                            const SizedBox(height: 14),
 
-                      // Checklist Jadwal 4 Waktu Makan Hari Ini + Menu Kustom
-                      TourSpot('tur-makan', child: _buildTodayMealChecklist(
-                        st: st,
-                        dayNumber: currentDayNumber,
-                        mealsDone: mealsDone,
-                        mealProgress: mealProgress,
-                        dailyCal: dailyCalorieTarget,
-                        currCal: currentCalEstimated,
-                        dailyProt: dailyProteinTarget,
-                        currProt: currentProteinEstimated,
-                        breakfastDone: breakfastEaten,
-                        lunchDone: lunchEaten,
-                        dinnerDone: dinnerEaten,
-                        boosterDone: boosterEaten,
-                        activePola: activePola,
-                      )),
-                      const SizedBox(height: 16),
+                            // Checklist Jadwal 4 Waktu Makan Hari Ini + Menu Kustom
+                            TourSpot('tur-makan', child: _buildTodayMealChecklist(
+                              st: st,
+                              dayNumber: currentDayNumber,
+                              mealsDone: mealsDone,
+                              mealProgress: mealProgress,
+                              dailyCal: dailyCalorieTarget,
+                              currCal: currentCalEstimated,
+                              dailyProt: dailyProteinTarget,
+                              currProt: currentProteinEstimated,
+                              breakfastDone: breakfastEaten,
+                              lunchDone: lunchEaten,
+                              dinnerDone: dinnerEaten,
+                              boosterDone: boosterEaten,
+                              activePola: activePola,
+                            )),
+                            const SizedBox(height: 16),
 
-                      // Detail Resep Ringkas 15 Menit
-                      TourSpot('tur-resep', child: _buildRecipeDetailCard(activePola, dayInfo, isToday)),
-                    ],
+                            // Detail Resep Ringkas 15 Menit
+                            TourSpot('tur-resep', child: _buildRecipeDetailCard(activePola, dayInfo, isToday)),
+                          ],
 
-                    // === TAB 1: MEJA DAPUR 48:9 & LIVE COOKING TIMER ===
-                    if (_activePlanningTab == 1) ...[
-                      // Meja Dapur 48:9 Panoramic Carousel & Workspace Inspector
-                      _buildPanoramicCeramicKitchen(
-                        st: st,
-                        activePola: activePola,
-                        sayuranSudahDimasak: sayuranSudahDimasak,
-                        currentDayNumber: currentDayNumber,
+                          // === TAB 1: MEJA DAPUR 48:9 & LIVE COOKING TIMER ===
+                          if (_activePlanningTab == 1)
+                            _buildPanoramicCeramicKitchen(
+                              st: st,
+                              activePola: activePola,
+                              sayuranSudahDimasak: sayuranSudahDimasak,
+                              currentDayNumber: currentDayNumber,
+                            ),
+
+                          // === TAB 2: DAFTAR BELANJA PASAR & 7 PAKET RESEP HEMAT ===
+                          if (_activePlanningTab == 2) ...[
+                            _buildGroceryChecklistSection(st),
+                            const SizedBox(height: 18),
+                            _build7PaketCatalogue(activePola.k),
+                          ],
+                        ],
                       ),
-                    ],
-
-                    // === TAB 2: DAFTAR BELANJA PASAR & 7 PAKET RESEP HEMAT ===
-                    if (_activePlanningTab == 2) ...[
-                      // Daftar Belanja Pasar Mingguan
-                      _buildGroceryChecklistSection(st),
-                      const SizedBox(height: 18),
-
-                      // Katalog 7 Paket Resep Hemat (A - G)
-                      _build7PaketCatalogue(activePola.k),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -988,87 +991,33 @@ class _PlanningPageState extends State<PlanningPage> {
           ),
         ),
 
-        // Tab Kategori Atas (1 Baris Bersih - Menghubungkan 3 Bagian Meja)
-        Row(
-          children: categories.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final title = entry.value;
-            final isSel = _activeKitchenSlide == idx;
-
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                child: InkWell(
-                  onTap: () {
-                    iosTapBuzz();
-                    setState(() {
-                      _activeKitchenSlide = idx;
-                      if (idx == 0 &&
-                          ![
-                            'panci',
-                            'wajan',
-                            'kompor',
-                          ].contains(_selectedCookingItem)) {
-                        _selectedCookingItem = 'panci';
-                      } else if (idx == 1 &&
-                          ![
-                            'magic_com',
-                            'telenan',
-                            'piring',
-                          ].contains(_selectedPrepItem)) {
-                        _selectedPrepItem = 'magic_com';
-                      } else if (idx == 2 &&
-                          ![
-                            'kulkas',
-                            'telur',
-                            'bumbu',
-                          ].contains(_selectedPantryItem)) {
-                        _selectedPantryItem = 'kulkas';
-                      }
-                    });
-                    _kitchenPageController.animateToPage(
-                      idx,
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isSel ? Star.star : Star.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSel ? Star.star : Star.sunken,
-                      ),
-                      boxShadow: [
-                        if (isSel)
-                          BoxShadow(
-                            color: Star.star.withValues(alpha: 0.22),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: isSel ? Star.onAccent : Star.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+        // Tab Kategori Atas dengan pill geser mulus (3 Bagian Meja)
+        Segments<int>(
+          value: _activeKitchenSlide,
+          items: [
+            for (var idx = 0; idx < categories.length; idx++)
+              (idx, categories[idx]),
+          ],
+          onPick: (idx) {
+            setState(() {
+              _activeKitchenSlide = idx;
+              if (idx == 0 &&
+                  !['panci', 'wajan', 'kompor'].contains(_selectedCookingItem)) {
+                _selectedCookingItem = 'panci';
+              } else if (idx == 1 &&
+                  !['magic_com', 'telenan', 'piring'].contains(_selectedPrepItem)) {
+                _selectedPrepItem = 'magic_com';
+              } else if (idx == 2 &&
+                  !['kulkas', 'telur', 'bumbu'].contains(_selectedPantryItem)) {
+                _selectedPantryItem = 'kulkas';
+              }
+            });
+            _kitchenPageController.animateToPage(
+              idx,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
             );
-          }).toList(),
+          },
         ),
         const SizedBox(height: 12),
 
@@ -2593,12 +2542,20 @@ class _PlanningPageState extends State<PlanningPage> {
                         mealsDone == 4
                             ? 'Makan hari ini lengkap'
                             : '$mealsDone dari 4 waktu makan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: sv(16, w: FontWeight.w800, ls: -.3),
                       ),
                     ),
-                    Text(
-                      '±$currCal dari $dailyCal kkal',
-                      style: sv(12.5, c: Star.mut, tab: true),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 0,
+                      child: Text(
+                        '±$currCal dari $dailyCal kkal',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sv(12, c: Star.mut, tab: true),
+                      ),
                     ),
                   ],
                 ),
@@ -2783,12 +2740,17 @@ class _PlanningPageState extends State<PlanningPage> {
                         });
                       },
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 9,
+                          horizontal: 4,
+                        ),
                         child: Column(
                           children: [
                             FittedBox(
+                              fit: BoxFit.scaleDown,
                               child: Text(
                                 _weekDays[i].dayName.substring(0, 3),
+                                maxLines: 1,
                                 style: sv(
                                   12,
                                   w: i == today
@@ -2804,8 +2766,10 @@ class _PlanningPageState extends State<PlanningPage> {
                             ),
                             const SizedBox(height: 2),
                             FittedBox(
+                              fit: BoxFit.scaleDown,
                               child: Text(
                                 _weekDays[i].defaultPola,
+                                maxLines: 1,
                                 style: sv(
                                   17,
                                   w: FontWeight.w800,
@@ -2850,6 +2814,7 @@ class _PlanningPageState extends State<PlanningPage> {
             child: Image.asset(
               'assets/images/paket_${activePola.k.toLowerCase()}.png',
               fit: BoxFit.contain,
+              cacheWidth: 640,
               errorBuilder: (_, _, _) => const Icon(
                 Icons.restaurant_rounded,
                 color: Star.workout,
