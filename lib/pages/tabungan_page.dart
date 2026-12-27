@@ -15,7 +15,7 @@ import '../widgets/sv_cover.dart';
 import 'home/pulau_lembar.dart' show RecRow;
 import 'home/pulau_scene.dart' show Pulau, fr;
 import 'money_sheets.dart';
-import 'tabungan/celengan.dart';
+import 'tabungan/ayam_bank.dart';
 import 'tabungan/lembar.dart';
 
 /// Rp singkat untuk ruang sempit: 750 rb, 1,5 jt.
@@ -128,7 +128,7 @@ class _TabunganPageState extends State<TabunganPage> {
       final shown = _all ? log : log.take(6).toList();
       return ListView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
         children: [
           const PageHead('Tabungan'),
           const _Stage(),
@@ -237,53 +237,80 @@ class _TabunganPageState extends State<TabunganPage> {
   );
 }
 
-/// Celengan berdiri di rak; kepalanya menembus tepi bawah banner.
+/// Celengan ayam jago 3D berdiri kokoh di atas meja bulat kayu planks
+/// tepat di bawah tepi banner custom — tidak melayang dan tidak miring.
 class _Stage extends StatelessWidget {
   const _Stage();
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final st = AppState.I;
-      final w = math.min(208.0, box.maxWidth * .6);
-      final pct = (st.savingFrac * 100).floor();
-      return Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 58),
-            child: Align(alignment: Alignment.topCenter, child: SvCover()),
-          ),
-          Container(
-            width: w * 1.3,
-            height: 14,
-            decoration: BoxDecoration(
-              color: Pulau.soil,
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: Pulau.ink, width: 3),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 11),
-            child: Semantics(
-              label: st.goal.isSet
-                  ? 'Celengan terisi $pct persen'
-                  : 'Celengan tanpa target',
-              child: PigBank(
-                level: st.goal.isSet
-                    ? st.savingFrac
-                    // Tanpa target tidak ada persentase; cukup tanda ada isi.
-                    : st.savingTotal > 0
-                    ? .25
-                    : 0,
-                width: w,
-                coins: st.savingTotal,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, box) {
+        final st = AppState.I;
+        final w = math.min(182.0, box.maxWidth * .50);
+        final tableW = w * 1.18;
+        final pct = (st.savingFrac * 100).floor();
+        return Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            // Banner custom pengguna di bagian atas (kaki ayam & meja di bawahnya).
+            Padding(
+              padding: const EdgeInsets.only(bottom: 50),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: const Stack(
+                  children: [
+                    SizedBox(width: double.infinity, child: SvCover()),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: [0.0, 0.55, 1.0],
+                              colors: [
+                                Color(0x00000000),
+                                Color(0x14101B31),
+                                Color(0x3E101B31),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-      );
-    },
+            // Meja bulat kayu planks sebagai alas rata tepat di bawah tepi banner.
+            Positioned(
+              bottom: 0,
+              child: RoundPlankTable(width: tableW),
+            ),
+            // Celengan ayam jago 3D berdiri kokoh di tengah papan meja kayu (tidak melayang).
+            Padding(
+              padding: EdgeInsets.only(bottom: tableW * 0.068),
+              child: Semantics(
+                label: st.goal.isSet
+                    ? 'Celengan ayam terisi $pct persen'
+                    : 'Celengan ayam tanpa target',
+                child: RoosterBank(
+                  level: st.goal.isSet
+                      ? st.savingFrac
+                      : st.savingTotal > 0
+                      ? .25
+                      : 0,
+                  width: w,
+                  coins: st.savingTotal,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
   );
 }
 
