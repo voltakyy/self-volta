@@ -4,8 +4,10 @@
 //   Capaian    -> profile/capaian_page.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data.dart';
+import '../services/alarm_audio.dart';
 import '../services/todo_notifications.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -67,8 +69,10 @@ class ProfilePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          const SectionTitle('Pengingat'),
+          const SectionTitle('Suara'),
           const SizedBox(height: 4),
+          const _BgmPanel(),
+          const SizedBox(height: 10),
           Panel(
             padding: EdgeInsets.zero,
             child: Column(
@@ -152,8 +156,40 @@ class ProfilePage extends StatelessWidget {
   );
 }
 
-class _Header extends StatelessWidget {
+class _Header extends StatefulWidget {
   const _Header();
+
+  @override
+  State<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
+  late final AnimationController _enter;
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _enter = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    still ? _enter.value = 1 : _enter.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    super.dispose();
+  }
 
   void _rename(BuildContext context) {
     iosTapBuzz();
@@ -190,63 +226,117 @@ class _Header extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final st = AppState.I;
-    return Panel(
-      padding: EdgeInsets.zero,
-      radius: 24,
-      child: Column(
-        children: [
-          // Foto profil menindih tepi bawah banner.
-          SizedBox(
-            width: double.infinity,
-            child: Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 54),
-                  child: SvCover(radius: 0),
-                ),
-                Positioned(
-                  bottom: 0,
-                  child: Semantics(
-                    button: true,
-                    label: 'Ganti foto profil',
-                    child: GestureDetector(
-                      key: const Key('profil-foto'),
-                      onTap: () => showAvatarSheet(context),
-                      child: Stack(
-                        children: [
-                          const SvAvatar(size: 104, ring: Star.surface),
-                          Positioned(
-                            right: 2,
-                            bottom: 2,
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: Star.star,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Star.surface,
-                                  width: 3,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) {
+      final st = AppState.I;
+      return Panel(
+        padding: EdgeInsets.zero,
+        radius: 24,
+        child: Column(
+          children: [
+            // Foto profil menindih tepi bawah banner.
+            SizedBox(
+              width: double.infinity,
+              child: AnimatedBuilder(
+                animation: _enter,
+                builder: (_, _) {
+                  final v = _enter.value;
+                  // Curtain banner membuka ke kiri & kanan (0.00 -> 0.58).
+                  final curT = Curves.easeInOutCubic
+                      .transform((v / 0.58).clamp(0.0, 1.0));
+                  // Foto profil bulat fade + muncul halus dari dalam (0.36 -> 0.90).
+                  final avRaw = ((v - 0.36) / 0.54).clamp(0.0, 1.0);
+                  final avScale = 0.62 + 0.38 * Curves.easeOutBack.transform(avRaw);
+                  final avAlpha = (avRaw * 1.4).clamp(0.0, 1.0);
+                  return Stack(
+                    alignment: Alignment.topCenter,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 54),
+                        child: Stack(
+                          children: [
+                            const SvCover(radius: 0),
+                            if (curT < 0.999) ...[
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FractionallySizedBox(
+                                      widthFactor: 0.5 * (1.0 - curT),
+                                      heightFactor: 1.0,
+                                      child: const ColoredBox(color: Star.surface),
+                                    ),
+                                  ),
                                 ),
                               ),
-                              child: const Icon(
-                                Icons.photo_camera_rounded,
-                                size: 15,
-                                color: Colors.white,
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: FractionallySizedBox(
+                                      widthFactor: 0.5 * (1.0 - curT),
+                                      heightFactor: 1.0,
+                                      child: const ColoredBox(color: Star.surface),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        child: Opacity(
+                          opacity: avAlpha,
+                          child: Transform.scale(
+                            scale: avScale,
+                            child: Semantics(
+                              button: true,
+                              label: 'Ganti foto profil',
+                              child: GestureDetector(
+                                key: const Key('profil-foto'),
+                                onTap: () => showAvatarSheet(context),
+                                child: Stack(
+                                  children: [
+                                    const SvAvatar(
+                                      size: 104,
+                                      ring: Star.surface,
+                                    ),
+                                    Positioned(
+                                      right: 2,
+                                      bottom: 2,
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: Star.star,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Star.surface,
+                                            width: 3,
+                                          ),
+                                        ),
+                                        child: const Icon(
+                                          Icons.photo_camera_rounded,
+                                          size: 15,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              ],
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
           const SizedBox(height: 8),
           InkWell(
             key: const Key('profil-ubah-nama'),
@@ -303,32 +393,184 @@ class _Header extends StatelessWidget {
         ],
       ),
     );
-  }
+    },
+  );
+}
+
+class _BgmPanel extends StatefulWidget {
+  const _BgmPanel();
+
+  @override
+  State<_BgmPanel> createState() => _BgmPanelState();
+}
+
+class _BgmPanelState extends State<_BgmPanel> {
+  bool _picking = false;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) {
+      final st = AppState.I;
+      final label = st.bgmCustomName.isNotEmpty
+          ? st.bgmCustomName
+          : 'Instrumental Santai (Bawaan)';
+      return Panel(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.music_note_rounded,
+                  size: 22,
+                  color: Star.ink,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Musik Latar (BGM)',
+                        style: sv(15, w: FontWeight.w700),
+                      ),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: sv(12.5, c: Star.mut),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch.adaptive(
+                  value: st.bgmEnabled,
+                  onChanged: (on) {
+                    iosTapBuzz();
+                    st.setBgmPrefs(enabled: on);
+                  },
+                ),
+              ],
+            ),
+            if (st.bgmEnabled) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.volume_down_rounded,
+                    size: 18,
+                    color: Star.mut,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: st.bgmVolume,
+                      onChanged: (v) {
+                        st.bgmVolume = v;
+                        AlarmAudio.setBgmVolume(v);
+                        setState(() {});
+                      },
+                      onChangeEnd: (v) => st.setBgmPrefs(volume: v),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      '${(st.bgmVolume * 100).round()}%',
+                      textAlign: TextAlign.right,
+                      style: sv(12, w: FontWeight.w700, tab: true),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _picking
+                          ? null
+                          : () async {
+                              setState(() => _picking = true);
+                              try {
+                                final res = await AlarmAudio.pickCustomAudio(
+                                  slot: 'bgm',
+                                );
+                                if (res == null) return;
+                                await st.setBgmPrefs(
+                                  enabled: true,
+                                  customName: res.name,
+                                  customUri: res.uri,
+                                );
+                                if (context.mounted) {
+                                  svToast(
+                                    context,
+                                    'Musik latar diganti: ${res.name}',
+                                  );
+                                }
+                              } on PlatformException catch (e) {
+                                if (context.mounted) {
+                                  svToast(
+                                    context,
+                                    e.message ??
+                                        'File audio tidak bisa dipakai.',
+                                  );
+                                }
+                              } finally {
+                                if (mounted) setState(() => _picking = false);
+                              }
+                            },
+                      icon: const Icon(Icons.library_music_rounded, size: 17),
+                      label: const Text('Pilih musik'),
+                    ),
+                  ),
+                  if (st.bgmCustomName.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () {
+                        iosTapBuzz();
+                        st.setBgmPrefs(customName: '', customUri: '');
+                        svToast(context, 'Kembali ke musik santai bawaan');
+                      },
+                      child: const Text('Bawaan'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _Facts extends StatelessWidget {
   const _Facts();
 
   @override
-  Widget build(BuildContext context) {
-    final st = AppState.I;
-    final sesi = st.workoutLogs.where((l) => !l.isStretch).length;
-    final tugas = st.todos.where((t) => t.done).length;
-    return Panel(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            _fact('${st.streak}', 'hari beruntun'),
-            const VerticalDivider(width: 1, color: Star.lineSoft),
-            _fact('$sesi', 'sesi latihan'),
-            const VerticalDivider(width: 1, color: Star.lineSoft),
-            _fact('$tugas', 'tugas selesai'),
-          ],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) {
+      final st = AppState.I;
+      final sesi = st.workoutLogs.where((l) => !l.isStretch).length;
+      final tugas = st.todos.where((t) => t.done).length;
+      return Panel(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              _fact('${st.streak}', 'hari beruntun'),
+              const VerticalDivider(width: 1, color: Star.lineSoft),
+              _fact('$sesi', 'sesi latihan'),
+              const VerticalDivider(width: 1, color: Star.lineSoft),
+              _fact('$tugas', 'tugas selesai'),
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 
   Widget _fact(String v, String label) => Expanded(
     child: Column(

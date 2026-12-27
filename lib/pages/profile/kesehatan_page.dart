@@ -290,9 +290,11 @@ class _NeedPanel extends StatelessWidget {
   const _NeedPanel();
 
   @override
-  Widget build(BuildContext context) {
-    final st = AppState.I;
-    final goal = _goals[_goalKey(st.fitnessGoal)]!;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) {
+      final st = AppState.I;
+      final goal = _goals[_goalKey(st.fitnessGoal)]!;
     final pro = st.dailyProtein * 4, fat = st.dailyFat * 9;
     final carb = st.dailyCarbs * 4;
     const cPro = Star.star, cCarb = Star.workoutBright, cFat = Color(0xFF7C93A8);
@@ -346,7 +348,8 @@ class _NeedPanel extends StatelessWidget {
         ],
       ),
     );
-  }
+    },
+  );
 
   Widget _row(Color c, String title, String v, String sub, {bool last = false}) =>
       Container(

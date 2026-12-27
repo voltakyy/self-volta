@@ -296,6 +296,160 @@ class _NotifSettingsSheetState extends State<_NotifSettingsSheet> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                const _SecLabel('Musik Latar (BGM)'),
+                const SizedBox(height: 8),
+                ListenableBuilder(
+                  listenable: AppState.I,
+                  builder: (context, _) {
+                    final st = AppState.I;
+                    final label = st.bgmCustomName.isNotEmpty
+                        ? st.bgmCustomName
+                        : 'Instrumental Santai (Bawaan)';
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+                      decoration: BoxDecoration(
+                        color: Star.fill,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.music_note_rounded,
+                                size: 20,
+                                color: Star.ink,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Musik latar aplikasi',
+                                      style: TextStyle(
+                                        fontFamily: 'Manrope',
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Star.ink,
+                                      ),
+                                    ),
+                                    Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontFamily: 'Manrope',
+                                        fontSize: 11.5,
+                                        color: Star.mut,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: st.bgmEnabled,
+                                onChanged: (on) {
+                                  iosTapBuzz();
+                                  st.setBgmPrefs(enabled: on);
+                                },
+                              ),
+                            ],
+                          ),
+                          if (st.bgmEnabled) ...[
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.volume_down_rounded,
+                                  size: 18,
+                                  color: Star.mut,
+                                ),
+                                Expanded(
+                                  child: Slider(
+                                    value: st.bgmVolume,
+                                    onChanged: (v) {
+                                      st.bgmVolume = v;
+                                      AlarmAudio.setBgmVolume(v);
+                                      setState(() {});
+                                    },
+                                    onChangeEnd: (v) =>
+                                        st.setBgmPrefs(volume: v),
+                                  ),
+                                ),
+                                Text(
+                                  '${(st.bgmVolume * 100).round()}%',
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Star.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: _picking
+                                        ? null
+                                        : () async {
+                                            setState(() => _picking = true);
+                                            try {
+                                              final res = await AlarmAudio
+                                                  .pickCustomAudio(slot: 'bgm');
+                                              if (res == null) return;
+                                              await st.setBgmPrefs(
+                                                enabled: true,
+                                                customName: res.name,
+                                                customUri: res.uri,
+                                              );
+                                              _toast(
+                                                'Musik latar diganti: ${res.name}',
+                                              );
+                                            } on PlatformException catch (e) {
+                                              _toast(
+                                                e.message ??
+                                                    'File audio tidak bisa dipakai.',
+                                                error: true,
+                                              );
+                                            } finally {
+                                              if (mounted) {
+                                                setState(() => _picking = false);
+                                              }
+                                            }
+                                          },
+                                    icon: const Icon(
+                                      Icons.library_music_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text('Pilih musik'),
+                                  ),
+                                ),
+                                if (st.bgmCustomName.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    onPressed: () {
+                                      iosTapBuzz();
+                                      st.setBgmPrefs(
+                                        customName: '',
+                                        customUri: '',
+                                      );
+                                      _toast('Kembali ke musik santai bawaan');
+                                    },
+                                    child: const Text('Bawaan'),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
                 const _SecLabel('Pengingat sholat'),
                 const SizedBox(height: 8),
                 Panel(
