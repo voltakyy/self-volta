@@ -16,34 +16,37 @@ class SvAvatar extends StatelessWidget {
   const SvAvatar({super.key, this.size = 44, this.ring});
 
   @override
-  Widget build(BuildContext context) {
-    final img = AppState.I.avatar;
-    final pic = ClipOval(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: img == null
-            ? Image.asset(
-                'assets/app_icon.png',
-                fit: BoxFit.cover,
-                cacheWidth: (size * 3).round(),
-              )
-            : Image.memory(
-                img,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) =>
-                    Image.asset('assets/app_icon.png', fit: BoxFit.cover),
-              ),
-      ),
-    );
-    if (ring == null) return pic;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
-      child: pic,
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppState.I,
+    builder: (context, _) {
+      final img = AppState.I.avatar;
+      final pic = ClipOval(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: img == null
+              ? Image.asset(
+                  'assets/app_icon.png',
+                  fit: BoxFit.cover,
+                  cacheWidth: (size * 3).round(),
+                )
+              : Image.memory(
+                  img,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) =>
+                      Image.asset('assets/app_icon.png', fit: BoxFit.cover),
+                ),
+        ),
+      );
+      if (ring == null) return pic;
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
+        child: pic,
+      );
+    },
+  );
 }
 
 /// Lembar pilihan foto: ambil dari galeri, atau kembali ke logo.
@@ -77,7 +80,7 @@ Future<void> showAvatarSheet(BuildContext context) async {
     await AppState.I.setAvatar(null);
     if (context.mounted) svToast(context, 'Foto profil kembali ke logo');
   }
-  if (pick != 'galeri') return;
+  if (pick != 'galeri' || !context.mounted) return;
   final png = await pickAndCrop(
     context,
     title: 'Atur foto profil',
