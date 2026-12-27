@@ -19,7 +19,7 @@ import 'money_calc.dart';
 import 'money_day_sheet.dart';
 import 'money_sheets.dart';
 import 'money_week_chart.dart';
-import 'tabungan/celengan.dart';
+import 'tabungan/ayam_bank.dart';
 
 class KeuanganPage extends StatefulWidget {
   final ValueChanged<String>? onNavigate;
@@ -59,7 +59,7 @@ class _KeuanganPageState extends State<KeuanganPage> {
           : DateTime(m.year, m.month, math.max(1, m.day));
       return ListView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
         children: [
           PageHead(
             'Uang',
@@ -114,7 +114,12 @@ class _KeuanganPageState extends State<KeuanganPage> {
                   onPick: (v) => setState(() => _calendar = v),
                 ),
                 const SizedBox(height: 14),
-                _calendar ? _Calendar(m: m) : MoneyWeekChart(m: m),
+                SegmentReveal(
+                  child: KeyedSubtree(
+                    key: ValueKey<bool>(_calendar),
+                    child: _calendar ? _Calendar(m: m) : MoneyWeekChart(m: m),
+                  ),
+                ),
               ],
             ),
           ),
@@ -222,88 +227,278 @@ class _Overview extends StatelessWidget {
         : m.spentToday > 0
         ? 'Jatah ${rp(m.allowance)}, sudah terpakai ${rp(m.spentToday)}'
         : 'Belum ada belanja hari ini';
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      radius: 24,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label, style: sv(14, w: FontWeight.w700, c: Star.mut)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              rp(big.abs()),
-              key: const Key('uang-utama'),
-              style: sv(
-                42,
-                w: FontWeight.w800,
-                c: neg ? Paper.amberInk : Star.ink,
-                ls: -2,
-                h: 1.15,
-                tab: true,
-              ),
-            ),
+    final statusText = cur
+        ? (neg ? 'Lewat batas' : 'Aman hari ini')
+        : (neg ? 'Lewat budget' : 'Budget aman');
+    final gradColors = neg
+        ? const [Color(0xFF7C2D12), Color(0xFFB45309)]
+        : const [Color(0xFF0F2540), Color(0xFF1D3B63)];
+    final glowColor = neg
+        ? const Color(0xFFFDE047)
+        : const Color(0xFF60A5FA);
+    final midLabel = m.saved > 0
+        ? 'Ditabung'
+        : m.saved < 0
+        ? 'Dari tabungan'
+        : 'Masuk';
+    final midValue = m.saved > 0
+        ? rp(m.saved)
+        : m.saved < 0
+        ? rp(-m.saved)
+        : rp(m.received);
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradColors,
+        ),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.22),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (neg ? const Color(0xFF7C2D12) : const Color(0xFF0F2540))
+                .withValues(alpha: 0.22),
+            offset: const Offset(0, 14),
+            blurRadius: 28,
+            spreadRadius: -4,
           ),
-          if (hint != null) Text(hint, style: sv(13, c: Star.mut, h: 1.4)),
-          const SizedBox(height: 16),
-          MoneyPace(m),
-          if (cur && m.day >= 5 && m.spent > 0 && m.budget > 0) ...[
-            const SizedBox(height: 4),
-            Text(
-              m.projected > m.budget
-                  ? 'Dengan ritme ini belanja akhir bulan sekitar ${rp(m.projected)}, lewat ${rp(m.projected - m.budget)}.'
-                  : 'Dengan ritme ini belanja akhir bulan sekitar ${rp(m.projected)}.',
-              style: sv(12.5, c: Star.mut, h: 1.4, tab: true),
-            ),
-          ],
-          const SizedBox(height: 14),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _fact('Terpakai', rp(m.spent)),
-              const SizedBox(width: 10),
-              if (m.saved > 0) ...[
-                _fact('Ditabung', rp(m.saved)),
-                const SizedBox(width: 10),
-              ] else if (m.saved < 0) ...[
-                _fact('Dari tabungan', rp(-m.saved)),
-                const SizedBox(width: 10),
-              ] else ...[
-                _fact('Masuk', rp(m.received)),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: InkWell(
-                  key: const Key('uang-pegangan'),
-                  onTap: m.isCurrent ? () => showOnHandSheet(context) : null,
-                  child: Row(
-                    children: [_fact('Uang pegangan', rp(m.onHand))],
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            offset: const Offset(0, 4),
+            blurRadius: 10,
+            spreadRadius: -2,
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // Lapisan kilau kaca diagonal (glassmorphic specular sheen).
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: const [0.0, 0.38, 0.55, 1.0],
+                    colors: [
+                      Colors.white.withValues(alpha: 0.16),
+                      Colors.white.withValues(alpha: 0.04),
+                      Colors.white.withValues(alpha: 0.0),
+                      Colors.black.withValues(alpha: 0.08),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
+          ),
+          // Aksen radial glow halus di pojok kanan atas untuk kedalaman ruang.
+          Positioned(
+            top: -42,
+            right: -36,
+            child: IgnorePointer(
+              child: Container(
+                width: 156,
+                height: 156,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      glowColor.withValues(alpha: neg ? 0.24 : 0.22),
+                      glowColor.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: sv(
+                          13.5,
+                          w: FontWeight.w700,
+                          c: Colors.white.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.20),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: neg
+                                  ? const Color(0xFFFDE047)
+                                  : const Color(0xFF86EFAC),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            statusText,
+                            style: sv(
+                              11.5,
+                              w: FontWeight.w700,
+                              c: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    neg ? '−${rp(big.abs())}' : rp(big.abs()),
+                    key: const Key('uang-utama'),
+                    style: sv(
+                      40,
+                      w: FontWeight.w800,
+                      c: Colors.white,
+                      ls: -1.8,
+                      h: 1.12,
+                      tab: true,
+                    ),
+                  ),
+                ),
+                if (hint != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    hint,
+                    style: sv(
+                      12.5,
+                      c: Colors.white.withValues(alpha: 0.76),
+                      h: 1.35,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      MoneyPace(m),
+                      if (cur && m.day >= 5 && m.spent > 0 && m.budget > 0) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          m.projected > m.budget
+                              ? 'Dengan ritme ini belanja akhir bulan sekitar ${rp(m.projected)}, lewat ${rp(m.projected - m.budget)}.'
+                              : 'Dengan ritme ini belanja akhir bulan sekitar ${rp(m.projected)}.',
+                          style: sv(12, c: Star.mut, h: 1.35, tab: true),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _glassFact('Terpakai', rp(m.spent))),
+                    const SizedBox(width: 8),
+                    Expanded(child: _glassFact(midLabel, midValue)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          key: const Key('uang-pegangan'),
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: m.isCurrent
+                              ? () => showOnHandSheet(context)
+                              : null,
+                          child: _glassFact(
+                            'Uang pegangan',
+                            rp(m.onHand),
+                            tappable: m.isCurrent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _fact(String label, String v) => Expanded(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: sv(12.5, c: Star.mut)),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(v, style: sv(15.5, w: FontWeight.w800, ls: -.3, tab: true)),
+  Widget _glassFact(String label, String v, {bool tappable = false}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.11),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: tappable ? 0.24 : 0.12),
+          ),
         ),
-      ],
-    ),
-  );
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: sv(11.5, w: FontWeight.w600, c: Colors.white70),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                v,
+                style: sv(
+                  14.5,
+                  w: FontWeight.w800,
+                  c: Colors.white,
+                  ls: -.2,
+                  tab: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _Actions extends StatelessWidget {
@@ -312,49 +507,117 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget btn(MoneyKind k, String label, IconData icon, {bool main = false}) =>
-        Expanded(
-          child: Material(
-            color: main ? Star.ink : Star.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: main
-                  ? BorderSide.none
-                  : const BorderSide(color: Star.lineSoft),
+    Widget btn(
+      MoneyKind k,
+      String label,
+      IconData icon, {
+      bool main = false,
+      required Color accent,
+    }) => Expanded(
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: main
+                ? const [Color(0xFF1A3558), Color(0xFF0E213A)]
+                : const [Colors.white, Color(0xFFEDF3FA)],
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: main
+                ? Colors.white.withValues(alpha: 0.22)
+                : Colors.white.withValues(alpha: 0.9),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: main
+                  ? const Color(0xFF0F2540).withValues(alpha: 0.22)
+                  : const Color(0xFF0F2540).withValues(alpha: 0.09),
+              offset: const Offset(0, 8),
+              blurRadius: 18,
+              spreadRadius: -3,
             ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: Key('uang-${k.name}'),
-              onTap: () => showMoneyEntry(context, kind: k, date: date),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
-                child: Column(
-                  children: [
-                    Icon(icon, size: 22, color: main ? Colors.white : Star.ink),
-                    const SizedBox(height: 5),
-                    FittedBox(
-                      child: Text(
-                        label,
-                        style: sv(
-                          14,
-                          w: FontWeight.w700,
-                          c: main ? Colors.white : Star.ink,
-                        ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: main ? 0.12 : 0.04),
+              offset: const Offset(0, 2),
+              blurRadius: 6,
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: Key('uang-${k.name}'),
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => showMoneyEntry(context, kind: k, date: date),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              child: Column(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: main
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : accent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: main
+                            ? Colors.white.withValues(alpha: 0.24)
+                            : accent.withValues(alpha: 0.22),
                       ),
                     ),
-                  ],
-                ),
+                    child: Icon(
+                      icon,
+                      size: 19,
+                      color: main ? Colors.white : accent,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    child: Text(
+                      label,
+                      style: sv(
+                        13.5,
+                        w: FontWeight.w800,
+                        c: main ? Colors.white : Star.ink,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        );
+        ),
+      ),
+    );
     return Row(
       children: [
-        btn(MoneyKind.keluar, 'Keluar', Icons.north_east_rounded, main: true),
-        const SizedBox(width: 8),
-        btn(MoneyKind.masuk, 'Masuk', Icons.south_west_rounded),
-        const SizedBox(width: 8),
-        btn(MoneyKind.tabung, 'Tabung', Icons.savings_outlined),
+        btn(
+          MoneyKind.keluar,
+          'Keluar',
+          Icons.north_east_rounded,
+          main: true,
+          accent: Colors.white,
+        ),
+        const SizedBox(width: 10),
+        btn(
+          MoneyKind.masuk,
+          'Masuk',
+          Icons.south_west_rounded,
+          accent: const Color(0xFF15803D),
+        ),
+        const SizedBox(width: 10),
+        btn(
+          MoneyKind.tabung,
+          'Tabung',
+          Icons.savings_outlined,
+          accent: const Color(0xFFD97706),
+        ),
       ],
     );
   }
@@ -510,9 +773,12 @@ class _Categories extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 moneyCatLabel(e.key),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: sv(14.5, w: FontWeight.w700),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Text(
                               rp(e.value),
                               style: sv(14.5, w: FontWeight.w800, tab: true),
@@ -596,7 +862,12 @@ class _SavingPanel extends StatelessWidget {
       onTap: onOpen,
       child: Row(
         children: [
-          PigFigure(level: st.savingFrac, width: 74),
+          RoosterBank(
+            level: st.savingFrac,
+            width: 68,
+            coins: st.savingTotal,
+            grounded: false,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
