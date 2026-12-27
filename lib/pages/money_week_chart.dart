@@ -32,18 +32,13 @@ String _brief(int v) => rpShort(
       : v ~/ 100 * 100,
 );
 
-/// Tanggal-tanggal tiap minggu (Senin sampai Minggu); 0 = di luar bulan ini.
+/// Tanggal-tanggal tiap minggu berurutan per 7 hari (1–7, 8–14, 15–21, 22–28, sisa);
+/// 0 = slot kosong di akhir bulan.
 List<List<int>> monthWeeks(int year, int month) {
-  final lead = DateTime(year, month, 1).weekday - 1;
   final days = DateTime(year, month + 1, 0).day;
   return [
-    for (var r = 0; r * 7 < lead + days; r++)
-      [
-        for (var c = 0; c < 7; c++)
-          r * 7 + c < lead || r * 7 + c >= lead + days
-              ? 0
-              : r * 7 + c - lead + 1,
-      ],
+    for (var start = 1; start <= days; start += 7)
+      [for (var c = 0; c < 7; c++) start + c <= days ? start + c : 0],
   ];
 }
 
@@ -155,6 +150,26 @@ class _MoneyWeekChartState extends State<MoneyWeekChart> {
           ],
         ),
         const SizedBox(height: 12),
+        if (m.evenDaily > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 2,
+                  child: CustomPaint(painter: _Dash()),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Batas aman ${rpShort(m.evenDaily)}/hari',
+                    style: sv(11.5, w: FontWeight.w600, c: Star.mut, tab: true),
+                  ),
+                ),
+              ],
+            ),
+          ),
         _Columns(m: m, week: week, day: _day, onPick: _pick),
         const SizedBox(height: 12),
         _DayDetail(m: m, day: _day),
@@ -336,6 +351,7 @@ class _Columns extends StatelessWidget {
     DateTime now,
     TextScaler text,
   ) {
+    final wd = DateTime(m.year, m.month, d).weekday - 1;
     final v = m.perDay[d - 1];
     final on = d == day;
     final over = m.evenDaily > 0 && v > m.evenDaily;
@@ -348,7 +364,7 @@ class _Columns extends StatelessWidget {
       button: true,
       selected: on,
       label:
-          '${_long[i]} tanggal $d${today ? ', hari ini' : ''}, ${v == 0 ? 'tidak ada belanja' : rp(v)}${over ? ', di atas rata-rata aman' : ''}',
+          '${_long[wd]} tanggal $d${today ? ', hari ini' : ''}, ${v == 0 ? 'tidak ada belanja' : rp(v)}${over ? ', di atas rata-rata aman' : ''}',
       excludeSemantics: true,
       child: GestureDetector(
         key: Key('batang-$d'),
@@ -377,18 +393,40 @@ class _Columns extends StatelessWidget {
                         fit: StackFit.expand,
                         alignment: Alignment.bottomCenter,
                         children: [
-                          Positioned(
-                            left: 3,
-                            right: 3,
-                            bottom: 0,
-                            height: h,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: over ? _over : Star.star,
-                                borderRadius: BorderRadius.circular(10),
+                          if (v == 0)
+                            Positioned(
+                              left: 5,
+                              right: 5,
+                              bottom: 0,
+                              height: 4,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: on
+                                      ? Star.ink.withValues(alpha: 0.25)
+                                      : Star.line,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned(
+                              left: 3,
+                              right: 3,
+                              bottom: 0,
+                              height: h,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: over
+                                      ? (on
+                                          ? _over
+                                          : _over.withValues(alpha: 0.85))
+                                      : (on || today
+                                          ? Star.ink
+                                          : Star.star.withValues(alpha: 0.62)),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
                             ),
-                          ),
                           if (m.evenDaily > 0)
                             Positioned(
                               left: 0,
@@ -457,7 +495,7 @@ class _Columns extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        _short[i],
+                        _short[wd],
                         style: sv(
                           12,
                           c: on ? Colors.white : Star.mut,
@@ -595,21 +633,43 @@ class _DayDetail extends StatelessWidget {
               ),
               if (action != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          action,
-                          style: sv(14.5, w: FontWeight.w800, c: Star.star),
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: v > base && base > 0
+                            ? _over.withValues(alpha: 0.45)
+                            : Star.star.withValues(alpha: 0.35),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            action,
+                            style: sv(
+                              13.5,
+                              w: FontWeight.w800,
+                              c: v > base && base > 0 ? _overInk : Star.ink,
+                            ),
+                          ),
                         ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        size: 20,
-                        color: Star.star,
-                      ),
-                    ],
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: v > base && base > 0 ? _overInk : Star.ink,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
