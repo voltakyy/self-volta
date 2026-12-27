@@ -205,6 +205,8 @@ class _TodoEditorState extends State<_TodoEditor> {
   late bool _routine = widget.existing?.routine ?? false;
   DateTime? _date;
   int? _timeMin;
+  int? _endTimeMin;
+  int _tab = 0; // 0 = Tugas, 1 = Alarm
 
   @override
   void dispose() {
@@ -219,6 +221,8 @@ class _TodoEditorState extends State<_TodoEditor> {
     super.initState();
     final t = widget.existing;
     if (t != null && t.timeMin >= 0) _timeMin = t.timeMin;
+    if (t != null && t.endTimeMin >= 0) _endTimeMin = t.endTimeMin;
+    if (t != null && t.alarm) _tab = 1;
     final rawDate = t?.date ?? widget.dateKey;
     if (rawDate != null && rawDate.length >= 10) {
       try {
@@ -334,11 +338,17 @@ class _TodoEditorState extends State<_TodoEditor> {
   }
 
   Future<void> _save() async {
-    final title = _title.text.trim();
-    if (title.isEmpty) {
+    final isAlarmTab = _tab == 1;
+    final rawTitle = _title.text.trim();
+    if (!isAlarmTab && rawTitle.isEmpty) {
       _toast('Judul tugas wajib diisi.', error: true);
       return;
     }
+    if (isAlarmTab && _timeMin == null) {
+      _toast('Pilih jam alarm terlebih dahulu.', error: true);
+      return;
+    }
+    final title = rawTitle.isEmpty ? 'Alarm' : rawTitle;
     final xpVal = int.tryParse(_xp.text.trim()) ?? 0;
     final st = AppState.I;
     final old = widget.existing;
@@ -350,12 +360,15 @@ class _TodoEditorState extends State<_TodoEditor> {
       pri: _pri,
       date: _date == null ? '' : dKey(_date!),
       timeMin: _timeMin ?? -1,
-      reminder: _reminder && _timeMin != null,
+      endTimeMin: (!isAlarmTab && _timeMin != null && _endTimeMin != null)
+          ? _endTimeMin!
+          : -1,
+      reminder: isAlarmTab ? true : (_reminder && _timeMin != null),
       done: old?.done ?? false,
       sound: _sound,
       repeat: _repeat,
-      alarm: _alarm && _timeMin != null,
-      routine: _routine,
+      alarm: isAlarmTab ? true : (_alarm && _timeMin != null),
+      routine: isAlarmTab ? old?.routine ?? false : _routine,
       seriesId: old?.seriesId ?? 0,
       doneAt: old?.doneAt ?? '',
       xp: xpVal.clamp(0, 10000),
@@ -363,7 +376,7 @@ class _TodoEditorState extends State<_TodoEditor> {
     if (old == null) {
       await st.addTodo(task);
       if (!mounted) return;
-      _toast('Tugas ditambahkan.');
+      _toast(isAlarmTab ? 'Alarm dibuat.' : 'Tugas ditambahkan.');
     } else {
       var once = false;
       if (old.repeat.isNotEmpty && !old.done) {
@@ -382,7 +395,7 @@ class _TodoEditorState extends State<_TodoEditor> {
         await st.updateTodo(next);
       }
       if (!mounted) return;
-      _toast('Tugas diperbarui.');
+      _toast(isAlarmTab ? 'Alarm diperbarui.' : 'Tugas diperbarui.');
     }
     if (Navigator.of(context).canPop()) {
       Navigator.pop(context);
@@ -415,9 +428,16 @@ class _TodoEditorState extends State<_TodoEditor> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: Star.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: [
+            BoxShadow(
+              color: TodoPal.ink.withValues(alpha: 0.10),
+              blurRadius: 24,
+              offset: const Offset(0, -6),
+            ),
+          ],
         ),
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.92,
@@ -444,31 +464,62 @@ class _TodoEditorState extends State<_TodoEditor> {
                 Row(
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            editing ? 'Ubah tugas' : 'Tugas baru',
-                            style: const TextStyle(
-                              fontFamily: 'Manrope',
-                              fontWeight: FontWeight.w700,
-                              fontSize: 18,
-                              letterSpacing: -0.3,
-                              color: TodoPal.ink,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: TodoPal.field,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: TodoPal.hair, width: 1.2),
+                        ),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: AnimatedAlign(
+                                alignment: Alignment(_tab == 0 ? -1.0 : 1.0, 0),
+                                duration: const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                child: FractionallySizedBox(
+                                  widthFactor: 0.5,
+                                  heightFactor: 1,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: TodoPal.header,
+                                      borderRadius: BorderRadius.circular(11),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: TodoPal.header.withValues(
+                                            alpha: 0.24,
+                                          ),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          if (!editing) Text(
-                            'Isi satu langkah kecil yang bisa kamu selesaikan.',
-                            style: const TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 11.5,
-                              color: TodoPal.sec,
+                            Row(
+                              children: [
+                                _headerTab(
+                                  index: 0,
+                                  icon: Icons.check_circle_outline_rounded,
+                                  label: 'Tugas',
+                                ),
+                                _headerTab(
+                                  index: 1,
+                                  icon: _alarm && _timeMin != null
+                                      ? Icons.alarm_on_rounded
+                                      : Icons.alarm_rounded,
+                                  label: 'Alarm',
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 6),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded, color: TodoPal.sec),
@@ -476,336 +527,352 @@ class _TodoEditorState extends State<_TodoEditor> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 12),
 
-                // ---- tanggal cepat ----
-                _EditorDateStrip(
-                  selected: _date,
-                  onPick: (d) => setState(() {
-                    _date = d == null || dKey(d) == todoTodayKey() ? null : d;
-                  }),
-                  onCalendar: _pickDate,
-                ),
-                const SizedBox(height: 16),
-
-                TextField(
-                  controller: _title,
-                  autofocus: !editing,
-                  textInputAction: TextInputAction.next,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: TodoPal.ink,
+                SegmentReveal(
+                  child: Column(
+                    key: ValueKey<int>(_tab),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_tab == 0) ...[
+                  // ---- tanggal cepat ----
+                  _EditorDateStrip(
+                    selected: _date,
+                    onPick: (d) => setState(() {
+                      _date = d == null || dKey(d) == todoTodayKey() ? null : d;
+                    }),
+                    onCalendar: _pickDate,
                   ),
-                  decoration: _field('Nama tugas'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _note,
-                  minLines: 2,
-                  maxLines: 5,
-                  keyboardType: TextInputType.multiline,
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 13.5,
-                    height: 1.4,
-                    color: TodoPal.ink,
-                  ),
-                  decoration: _field('Deskripsi (opsional)', isMultiLine: true),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
-                _label('Kategori'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final c in kTodoCats)
-                      ChoiceChip(
-                        avatar: Icon(
-                          todoCatIcon(c),
-                          size: 16,
-                          color: _cat == c ? Star.onAccent : Star.mut,
-                        ),
-                        label: Text(c),
-                        selected: _cat == c,
-                        showCheckmark: false,
-                        onSelected: (_) {
-                          iosTapBuzz();
-                          setState(() => _cat = c);
-                        },
-                        selectedColor: Star.ink,
-                        backgroundColor: Star.surface,
-                        side: BorderSide(
-                          color: _cat == c ? Star.ink : Star.line,
-                        ),
-                        shape: const StadiumBorder(),
-                        labelStyle: TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: _cat == c ? Star.onAccent : Star.ink,
-                        ),
+                  TextField(
+                    controller: _title,
+                    autofocus: !editing,
+                    textInputAction: TextInputAction.next,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: TodoPal.ink,
+                    ),
+                    decoration: _field('Nama tugas'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _note,
+                    minLines: 2,
+                    maxLines: 5,
+                    keyboardType: TextInputType.multiline,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 13.5,
+                      height: 1.4,
+                      color: TodoPal.ink,
+                    ),
+                    decoration: _field('Deskripsi (opsional)', isMultiLine: true),
+                  ),
+                  const SizedBox(height: 14),
+
+                  _label('Jam & pengingat'),
+                  InkWell(
+                    onTap: _openTimeReminderMenu,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                _label('Prioritas'),
-                Row(
-                  children: [
-                    for (var i = 0; i < _pris.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => setState(() => _pri = i),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            height: 38,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: _pri == i
-                                  ? TodoPal.mintSoft
-                                  : TodoPal.field,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: _pri == i
-                                    ? TodoPal.mintBorder
-                                    : TodoPal.hair,
-                              ),
-                            ),
-                            child: Text(
-                              _pris[i],
-                              style: TextStyle(
-                                fontFamily: 'Manrope',
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _pri == i
-                                    ? TodoPal.mintDeep
-                                    : TodoPal.sec,
-                              ),
-                            ),
+                      decoration: BoxDecoration(
+                        color: TodoPal.field,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: TodoPal.hair, width: 1.2),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 19,
+                            color: TodoPal.mintDeep,
                           ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                _label('Jam & pengingat'),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: _pickTime,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: Neu.well(r: 12, color: Star.fill),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.schedule_rounded,
-                                size: 18,
-                                color: TodoPal.mintDeep,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _timeMin == null
-                                      ? 'Tanpa jam'
-                                      : timeLabel(_timeMin!),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _timeSummaryText(),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontFamily: 'Manrope',
-                                    fontSize: 13,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: TodoPal.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _timeMin == null
+                                      ? 'Ketuk untuk atur jam & rentang aktivitas'
+                                      : (_reminder
+                                            ? 'Pengingat aktif'
+                                            : 'Pengingat mati'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 11.5,
+                                    color: TodoPal.sec,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_timeMin != null)
+                            InkWell(
+                              onTap: () => setState(() {
+                                _timeMin = null;
+                                _endTimeMin = null;
+                                _reminder = false;
+                                _alarm = false;
+                              }),
+                              borderRadius: BorderRadius.circular(10),
+                              child: const Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color: TodoPal.ter,
+                                ),
+                              ),
+                            ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 19,
+                            color: TodoPal.ter,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // ---- Submenu terkelompok ----
+                  Container(
+                    decoration: BoxDecoration(
+                      color: TodoPal.field,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: TodoPal.hair, width: 1.2),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        _submenuRow(
+                          icon: todoCatIcon(_cat),
+                          title: 'Kategori',
+                          value: _cat,
+                          onTap: _openCatMenu,
+                        ),
+                        const Divider(height: 1, indent: 46, color: TodoPal.hair),
+                        _submenuRow(
+                          icon: Icons.flag_outlined,
+                          title: 'Prioritas',
+                          value: _pris[_pri],
+                          onTap: _openPriorityMenu,
+                        ),
+                        const Divider(height: 1, indent: 46, color: TodoPal.hair),
+                        _submenuRow(
+                          icon: Icons.repeat_rounded,
+                          title: 'Pengulangan',
+                          value: switch (_repeat) {
+                            'harian' => 'Harian',
+                            'mingguan' => 'Mingguan',
+                            'bulanan' => 'Bulanan',
+                            _ => 'Tidak berulang',
+                          },
+                          onTap: _openRepeatMenu,
+                        ),
+                        const Divider(height: 1, indent: 46, color: TodoPal.hair),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.calendar_month_rounded,
+                                size: 19,
+                                color: TodoPal.mintDeep,
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  'Rutinitas bulanan',
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                     color: TodoPal.ink,
                                   ),
                                 ),
                               ),
-                              if (_timeMin != null)
-                                InkWell(
-                                  onTap: () => setState(() {
-                                    _timeMin = null;
-                                    _reminder = false;
-                                  }),
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: const Padding(
-                                    padding: EdgeInsets.all(4),
-                                    child: Icon(
-                                      Icons.close_rounded,
-                                      size: 15,
-                                      color: TodoPal.ter,
-                                    ),
-                                  ),
+                              Transform.scale(
+                                scale: 0.8,
+                                child: Switch.adaptive(
+                                  value: _routine,
+                                  activeThumbColor: Star.onAccent,
+                                  activeTrackColor: TodoPal.mint,
+                                  onChanged: (v) => setState(() => _routine = v),
                                 ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: Neu.well(r: 12, color: Star.fill),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.notifications_none_rounded,
-                              size: 17,
-                              color: TodoPal.mintDeep,
-                            ),
-                            const SizedBox(width: 6),
-                            const Expanded(
-                              child: Text(
-                                'Ingatkan',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Manrope',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: TodoPal.ink,
-                                ),
-                              ),
-                            ),
-                            Transform.scale(
-                              scale: 0.8,
-                              child: Switch.adaptive(
-                                value: _reminder && _timeMin != null,
-                                activeThumbColor: Star.onAccent,
-                                activeTrackColor: TodoPal.mint,
-                                onChanged: _timeMin == null
-                                    ? null
-                                    : (v) => setState(() => _reminder = v),
-                              ),
-                            ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  _label('Bonus XP'),
+                  TextField(
+                    controller: _xp,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [ThousandsSeparatorInputFormatter()],
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 13.5,
+                      color: TodoPal.ink,
+                    ),
+                    decoration: _field('10'),
+                  ),
+                ] else ...[
+                  // ---- Tab Alarm (ringkas & mandiri) ----
+                  InkWell(
+                    onTap: _pickTime,
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 20,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            TodoPal.field,
+                            _timeMin == null
+                                ? TodoPal.field
+                                : TodoPal.mintSoft.withValues(alpha: 0.55),
                           ],
                         ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _timeMin == null
+                              ? TodoPal.hair
+                              : TodoPal.header.withValues(alpha: 0.35),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: TodoPal.header.withValues(alpha: 0.06),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            _timeMin == null ? '--.--' : timeLabel(_timeMin!),
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 40,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1,
+                              color: _timeMin == null
+                                  ? TodoPal.ter
+                                  : TodoPal.header,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _timeMin == null
+                                ? 'Ketuk untuk pilih jam alarm'
+                                : 'Ketuk untuk ubah jam',
+                            style: const TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: TodoPal.sec,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-
-                _label('Pengulangan'),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final r in const {
-                      '': 'Tidak berulang',
-                      'harian': 'Harian',
-                      'mingguan': 'Mingguan',
-                      'bulanan': 'Bulanan',
-                    }.entries)
-                      _optionPill(
-                        label: r.value,
-                        selected: _repeat == r.key,
-                        onTap: () => setState(() {
-                          _repeat = r.key;
-                          if (_repeat.isNotEmpty) _routine = true;
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                _label('Alarm & rutinitas'),
-                _switchRow(
-                  icon: Icons.alarm_rounded,
-                  title: 'Alarm layar penuh',
-                  subtitle: 'Bangunkan layar terkunci saat jam tiba.',
-                  value: _alarm && _timeMin != null,
-                  onChanged: _timeMin == null
-                      ? null
-                      : (v) => setState(() {
-                          _alarm = v;
-                          if (v) _routine = true;
-                        }),
-                ),
-                const SizedBox(height: 8),
-                _switchRow(
-                  icon: Icons.calendar_month_rounded,
-                  title: 'Rutinitas bulanan',
-                  subtitle: 'Catat tiap selesai di tracker bulan ini.',
-                  value: _routine,
-                  onChanged: (v) => setState(() => _routine = v),
-                ),
-                const SizedBox(height: 14),
-
-                _label('Nada pengingat tugas'),
-                Text(
-                  _sound.isEmpty
-                      ? 'Mengikuti setelan global: ${AppState.I.notifSoundLabel}.'
-                      : 'Khusus tugas ini: ${TodoNotif.soundLabel(_sound)}.',
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 11,
-                    color: TodoPal.ter,
                   ),
-                ),
-                const SizedBox(height: 7),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _soundPill(
-                      key: '',
-                      label: 'Ikuti setelan',
-                      selected: _sound.isEmpty,
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _title,
+                    textInputAction: TextInputAction.done,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: TodoPal.ink,
                     ),
-                    for (final s in const [
-                      'sistem',
-                      'ding',
-                      'chime',
-                      'lembut',
-                      'kristal',
-                      'pagi',
-                      'tegas',
-                      'kustom',
-                      'hp',
-                    ])
-                      _soundPill(
-                        key: s,
-                        label: TodoNotif.soundLabel(s),
-                        selected: _sound == s,
-                      ),
-                  ],
+                    decoration: _field('Label alarm (opsional)'),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: TodoPal.field,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: TodoPal.hair, width: 1.2),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        _submenuRow(
+                          icon: Icons.repeat_rounded,
+                          title: 'Ulangi',
+                          value: switch (_repeat) {
+                            'harian' => 'Harian',
+                            'mingguan' => 'Mingguan',
+                            'bulanan' => 'Bulanan',
+                            _ => 'Sekali saja',
+                          },
+                          onTap: _openRepeatMenu,
+                        ),
+                        const Divider(
+                          height: 1,
+                          indent: 46,
+                          color: TodoPal.hair,
+                        ),
+                        _submenuRow(
+                          icon: Icons.music_note_rounded,
+                          title: 'Nada alarm',
+                          value: _sound.isEmpty
+                              ? 'Ikuti setelan'
+                              : TodoNotif.soundLabel(_sound),
+                          onTap: _openSoundPickerMenu,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const CustomAlarmCard(dense: true, activateNotifOnPick: false),
+                  const SizedBox(height: 10),
+                  const DevicePermissionsShortcutCard(),
+                      ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
 
-                _label('Nada alarm kustom'),
-                const SizedBox(height: 7),
-                const CustomAlarmCard(dense: true, activateNotifOnPick: false),
-                const SizedBox(height: 6),
-                const Text(
-                  'Berlaku untuk alarm layar penuh maupun tugas yang memilih "Audio kustom" dari perangkatmu.',
-                  style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 10.5,
-                    height: 1.4,
-                    color: TodoPal.ter,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                if (_alarm && _timeMin != null)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: DevicePermissionsShortcutCard(),
-                  )
-                // Status izin notifikasi (hanya bila perlu).
-                else if (TodoNotif.ready && !TodoNotif.granted)
+                if (TodoNotif.ready && !TodoNotif.granted)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: 10),
                     child: InkWell(
                       onTap: _askPermission,
                       borderRadius: BorderRadius.circular(10),
@@ -841,20 +908,7 @@ class _TodoEditorState extends State<_TodoEditor> {
                       ),
                     ),
                   ),
-
-                _label('Bonus XP'),
-                TextField(
-                  controller: _xp,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [ThousandsSeparatorInputFormatter()],
-                  style: const TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 13.5,
-                    color: TodoPal.ink,
-                  ),
-                  decoration: _field('10'),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 6),
 
                 SizedBox(
                   width: double.infinity,
@@ -873,7 +927,11 @@ class _TodoEditorState extends State<_TodoEditor> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: Text(editing ? 'Simpan perubahan' : 'Buat tugas'),
+                    child: Text(
+                      _tab == 1
+                          ? (editing ? 'Simpan alarm' : 'Buat alarm')
+                          : (editing ? 'Simpan perubahan' : 'Buat tugas'),
+                    ),
                   ),
                 ),
                 if (editing) ...[
@@ -892,7 +950,7 @@ class _TodoEditorState extends State<_TodoEditor> {
                         ),
                       ),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Hapus tugas'),
+                      label: Text(_tab == 1 ? 'Hapus alarm' : 'Hapus tugas'),
                     ),
                   ),
                 ],
@@ -904,101 +962,433 @@ class _TodoEditorState extends State<_TodoEditor> {
     );
   }
 
-  Widget _optionPill({
-    required String label,
-    required bool selected,
+  Widget _submenuRow({
+    required IconData icon,
+    required String title,
+    required String value,
     required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(9),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? TodoPal.mintSoft : TodoPal.field,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: selected ? TodoPal.mintBorder : TodoPal.hair,
+  }) => InkWell(
+    onTap: () {
+      iosTapBuzz();
+      onTap();
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: [
+          Icon(icon, size: 19, color: TodoPal.mintDeep),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: TodoPal.ink,
+              ),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Manrope',
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? TodoPal.mintDeep : TodoPal.sec,
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: TodoPal.sec,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 19, color: TodoPal.ter),
+        ],
+      ),
+    ),
+  );
+
+  void _openCatMenu() => showSvSheet<void>(
+    context,
+    (ctx) => SheetFrame(
+      title: 'Pilih kategori',
+      children: [
+        for (final c in kTodoCats)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              todoCatIcon(c),
+              color: _cat == c ? TodoPal.header : TodoPal.sec,
+            ),
+            title: Text(
+              c,
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontWeight: _cat == c ? FontWeight.w800 : FontWeight.w600,
+                color: TodoPal.ink,
+              ),
+            ),
+            trailing: _cat == c
+                ? const Icon(Icons.check_rounded, color: TodoPal.header)
+                : null,
+            onTap: () {
+              iosTapBuzz();
+              setState(() => _cat = c);
+              Navigator.pop(ctx);
+            },
+          ),
+      ],
+    ),
+  );
+
+  void _openPriorityMenu() => showSvSheet<void>(
+    context,
+    (ctx) => SheetFrame(
+      title: 'Pilih prioritas',
+      children: [
+        for (var i = 0; i < _pris.length; i++)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.flag_rounded,
+              color: i == 2
+                  ? Star.error
+                  : i == 1
+                  ? TodoPal.amber
+                  : TodoPal.sec,
+            ),
+            title: Text(
+              _pris[i],
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontWeight: _pri == i ? FontWeight.w800 : FontWeight.w600,
+                color: TodoPal.ink,
+              ),
+            ),
+            trailing: _pri == i
+                ? const Icon(Icons.check_rounded, color: TodoPal.header)
+                : null,
+            onTap: () {
+              iosTapBuzz();
+              setState(() => _pri = i);
+              Navigator.pop(ctx);
+            },
+          ),
+      ],
+    ),
+  );
+
+  void _openRepeatMenu() => showSvSheet<void>(
+    context,
+    (ctx) => SheetFrame(
+      title: 'Pengulangan',
+      children: [
+        for (final r in const {
+          '': 'Tidak berulang',
+          'harian': 'Harian',
+          'mingguan': 'Mingguan',
+          'bulanan': 'Bulanan',
+        }.entries)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.repeat_rounded,
+              color: _repeat == r.key ? TodoPal.header : TodoPal.sec,
+            ),
+            title: Text(
+              r.value,
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontWeight: _repeat == r.key ? FontWeight.w800 : FontWeight.w600,
+                color: TodoPal.ink,
+              ),
+            ),
+            trailing: _repeat == r.key
+                ? const Icon(Icons.check_rounded, color: TodoPal.header)
+                : null,
+            onTap: () {
+              iosTapBuzz();
+              setState(() {
+                _repeat = r.key;
+                if (_repeat.isNotEmpty) _routine = true;
+              });
+              Navigator.pop(ctx);
+            },
+          ),
+      ],
+    ),
+  );
+
+  String _timeSummaryText() {
+    if (_timeMin == null) return 'Tanpa jam';
+    if (_endTimeMin == null) return timeLabel(_timeMin!);
+    return '${timeLabel(_timeMin!)} – ${timeLabel(_endTimeMin!)}';
+  }
+
+  Widget _headerTab({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
+    final active = _tab == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          iosTapBuzz();
+          setState(() => _tab = index);
+        },
+        borderRadius: BorderRadius.circular(11),
+        child: SizedBox(
+          height: 38,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: active ? Star.onAccent : TodoPal.sec,
+              ),
+              const SizedBox(width: 6),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 180),
+                style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 13,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  color: active ? Star.onAccent : TodoPal.sec,
+                ),
+                child: Text(label),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _soundPill({
-    required String key,
-    required String label,
-    required bool selected,
-  }) {
-    return InkWell(
-      onTap: () async {
-        if (key == 'kustom' && !AppState.I.hasCustomAlarm) {
-          try {
-            final res = await AlarmAudio.pickCustomAudio();
-            if (res == null) return;
-            await AppState.I.setCustomAlarmAudio(
-              res.name,
-              uri: res.uri,
-              activateForNotif: false,
-            );
-          } catch (_) {
-            return;
-          }
-        } else if (key == 'hp' && !AppState.I.hasCustomSystemNotif) {
-          try {
-            final res = await AlarmAudio.pickSystemNotif();
-            if (res == null) return;
-            await AppState.I.setSystemNotifAudio(res.name, res.uri);
-          } catch (_) {
-            return;
-          }
-        }
-        if (!mounted) return;
-        setState(() => _sound = key);
-        TodoNotif.showTest(sound: key);
-      },
-      borderRadius: BorderRadius.circular(9),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? TodoPal.header : TodoPal.field,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: selected ? TodoPal.header : TodoPal.hair),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              const Icon(
-                Icons.graphic_eq_rounded,
-                size: 13,
-                color: Star.onAccent,
-              ),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Manrope',
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? Star.onAccent : TodoPal.sec,
-              ),
+  void _openTimeReminderMenu() => showSvSheet<void>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) => SheetFrame(
+        title: 'Jam & Pengingat',
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: TodoPal.field,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: TodoPal.hair, width: 1.2),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                _submenuRow(
+                  icon: Icons.schedule_rounded,
+                  title: 'Jam mulai',
+                  value: _timeMin == null ? 'Tanpa jam' : timeLabel(_timeMin!),
+                  onTap: () async {
+                    await _pickTime();
+                    setSheet(() {});
+                  },
+                ),
+                const Divider(height: 1, indent: 46, color: TodoPal.hair),
+                _submenuRow(
+                  icon: Icons.timelapse_rounded,
+                  title: 'Rentang Aktivitas',
+                  value: (_timeMin != null && _endTimeMin != null)
+                      ? '${timeLabel(_timeMin!)} – ${timeLabel(_endTimeMin!)}'
+                      : 'Tidak diatur',
+                  onTap: () {
+                    if (_timeMin == null) {
+                      _toast('Pilih jam mulai terlebih dahulu.', error: true);
+                      return;
+                    }
+                    _openRangeMenu(onChanged: () => setSheet(() {}));
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          _switchRow(
+            icon: Icons.notifications_none_rounded,
+            title: 'Ingatkan',
+            subtitle: 'Kirim notifikasi saat jam mulai tiba.',
+            value: _reminder && _timeMin != null,
+            onChanged: _timeMin == null
+                ? null
+                : (v) {
+                    setState(() => _reminder = v);
+                    setSheet(() {});
+                  },
+          ),
+          if (_timeMin != null) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _timeMin = null;
+                  _endTimeMin = null;
+                  _reminder = false;
+                  _alarm = false;
+                });
+                setSheet(() {});
+              },
+              icon: const Icon(Icons.close_rounded, size: 16),
+              label: const Text('Hapus jam & rentang'),
+              style: TextButton.styleFrom(foregroundColor: TodoPal.coral),
             ),
           ],
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+
+  void _openRangeMenu({required VoidCallback onChanged}) => showSvSheet<void>(
+    context,
+    (ctx) => SheetFrame(
+      title: 'Rentang Aktivitas',
+      subtitle: 'Tentukan lama kegiatan sejak jam ${timeLabel(_timeMin!)}.',
+      children: [
+        for (final mins in const [0, 30, 60, 90, 120])
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              mins == 0 ? Icons.remove_circle_outline_rounded : Icons.timelapse_rounded,
+              color: TodoPal.mintDeep,
+            ),
+            title: Text(
+              mins == 0
+                  ? 'Tidak diatur'
+                  : (mins == 90
+                        ? '1 jam 30 menit'
+                        : mins >= 60
+                        ? '${mins ~/ 60} jam'
+                        : '$mins menit'),
+              style: const TextStyle(
+                fontFamily: 'Manrope',
+                fontWeight: FontWeight.w600,
+                color: TodoPal.ink,
+              ),
+            ),
+            subtitle: mins > 0
+                ? Text(
+                    'Sampai ${timeLabel((_timeMin! + mins) % (24 * 60))}',
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 12,
+                      color: TodoPal.sec,
+                    ),
+                  )
+                : null,
+            trailing: ((mins == 0 && _endTimeMin == null) ||
+                    (mins > 0 && _endTimeMin == (_timeMin! + mins) % (24 * 60)))
+                ? const Icon(Icons.check_rounded, color: TodoPal.header)
+                : null,
+            onTap: () {
+              iosTapBuzz();
+              setState(() {
+                _endTimeMin = mins == 0 ? null : (_timeMin! + mins) % (24 * 60);
+              });
+              onChanged();
+              Navigator.pop(ctx);
+            },
+          ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.edit_calendar_rounded, color: TodoPal.header),
+          title: const Text(
+            'Pilih jam selesai khusus',
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              fontWeight: FontWeight.w700,
+              color: TodoPal.header,
+            ),
+          ),
+          onTap: () async {
+            Navigator.pop(ctx);
+            final base = _endTimeMin ?? ((_timeMin! + 60) % (24 * 60));
+            final picked = await showSvTimePicker(
+              context: context,
+              title: 'Pilih jam selesai',
+              initialTime: TimeOfDay(hour: base ~/ 60, minute: base % 60),
+            );
+            if (picked != null && mounted) {
+              setState(() => _endTimeMin = picked.hour * 60 + picked.minute);
+              onChanged();
+            }
+          },
+        ),
+      ],
+    ),
+  );
+
+  void _openSoundPickerMenu() => showSvSheet<void>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) => SheetFrame(
+        title: 'Nada pengingat tugas',
+        children: [
+          for (final s in const [
+            '',
+            'sistem',
+            'ding',
+            'chime',
+            'lembut',
+            'kristal',
+            'pagi',
+            'tegas',
+            'kustom',
+            'hp',
+          ])
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                s.isEmpty
+                    ? 'Ikuti setelan global (${AppState.I.notifSoundLabel})'
+                    : TodoNotif.soundLabel(s),
+                style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontWeight: _sound == s ? FontWeight.w800 : FontWeight.w600,
+                  color: TodoPal.ink,
+                ),
+              ),
+              trailing: _sound == s
+                  ? const Icon(Icons.check_rounded, color: TodoPal.header)
+                  : null,
+              onTap: () async {
+                if (s == 'kustom' && !AppState.I.hasCustomAlarm) {
+                  try {
+                    final res = await AlarmAudio.pickCustomAudio();
+                    if (res == null) return;
+                    await AppState.I.setCustomAlarmAudio(
+                      res.name,
+                      uri: res.uri,
+                      activateForNotif: false,
+                    );
+                  } catch (_) {
+                    return;
+                  }
+                } else if (s == 'hp' && !AppState.I.hasCustomSystemNotif) {
+                  try {
+                    final res = await AlarmAudio.pickSystemNotif();
+                    if (res == null) return;
+                    await AppState.I.setSystemNotifAudio(res.name, res.uri);
+                  } catch (_) {
+                    return;
+                  }
+                }
+                if (!mounted) return;
+                setState(() => _sound = s);
+                setSheet(() {});
+                TodoNotif.showTest(sound: s);
+              },
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _switchRow({
     required IconData icon,
