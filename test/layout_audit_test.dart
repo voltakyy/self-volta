@@ -421,6 +421,10 @@ void main() {
     });
 
     await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
+    // Tunggu timer & animasi masuk Beranda selesai bertahap agar posisi baris stabil.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
     await tester.ensureVisible(find.text('Booster berat badan'));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -471,6 +475,7 @@ void main() {
       scale: 1.0,
       onNavigate: (page) => nav = page,
     );
+    await tester.pump(const Duration(milliseconds: 2400));
     await tester.tap(find.byKey(const Key('pilar-jadwal')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('jadwal-semua')));
@@ -489,13 +494,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await pumpHome(tester, size: const Size(360, 3000), scale: 1.0);
+    await tester.pump(const Duration(milliseconds: 2400));
     await tester.tap(find.byKey(const Key('pilar-jadwal')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('pilar-tambah')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Tugas baru'), findsOneWidget);
+    expect(find.text('Tugas'), findsOneWidget);
+    expect(find.text('Alarm'), findsOneWidget);
   });
 }
 

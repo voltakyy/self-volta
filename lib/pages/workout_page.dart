@@ -40,7 +40,7 @@ class WorkoutPage extends StatelessWidget {
       final done = logs.where((l) => !l.isStretch).toList();
       return ListView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
         children: [
           PageHead(
             'Latihan',

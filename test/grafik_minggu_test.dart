@@ -27,17 +27,15 @@ void main() {
       for (var mo = 1; mo <= 12; mo++) {
         final w = monthWeeks(y, mo);
         expect(w.every((r) => r.length == 7), isTrue);
+        final totalDays = DateTime(y, mo + 1, 0).day;
         final days = [
           for (final r in w)
             for (final d in r)
               if (d > 0) d,
         ];
-        expect(days, [for (var d = 1; d <= DateTime(y, mo + 1, 0).day; d++) d]);
-        for (final r in w) {
-          for (final (i, d) in r.indexed) {
-            if (d > 0) expect(DateTime(y, mo, d).weekday, i + 1);
-          }
-        }
+        expect(days, [for (var d = 1; d <= totalDays; d++) d]);
+        expect(w.first.first, 1);
+        expect(w.first.last, 7);
       }
     }
   });
@@ -107,7 +105,7 @@ void main() {
       expect(find.text('Selasa, 3 Maret'), findsOneWidget);
       expect(find.textContaining('dari rata-rata aman'), findsOneWidget);
 
-      // Geser jari sepanjang kolom.
+      // Geser jari sepanjang kolom minggu 1 (1–7).
       final g = await tester.startGesture(
         tester.getCenter(find.byKey(const Key('batang-3'))),
       );
@@ -122,7 +120,9 @@ void main() {
 
       await tester.tap(find.byKey(const Key('minggu-1')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('batang-2')), findsOneWidget);
+      expect(find.byKey(const Key('batang-8')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('minggu-0')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('batang-5')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('grafik-rincian')));

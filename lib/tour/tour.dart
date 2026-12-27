@@ -10,7 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../pages/home/pulau_scene.dart' show DayBulb, Pulau, fr;
-import '../pages/tabungan/celengan.dart';
+import '../pages/tabungan/ayam_bank.dart';
 import '../ui_kit.dart';
 import '../widgets.dart';
 import 'chapters.dart';
@@ -650,7 +650,7 @@ Future<bool> askForTour(BuildContext context) async =>
                   : const Color(0xFFC4DEE0),
               borderRadius: BorderRadius.circular(22),
             ),
-            child: const PigBank(level: .55, width: 150, coins: 0),
+            child: const RoosterBank(level: .55, width: 132, coins: 0),
           ),
           const SizedBox(height: 14),
           Text(

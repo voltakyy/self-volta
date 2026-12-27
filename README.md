@@ -9,8 +9,13 @@
 > **SELF VOLTA** adalah *personal life OS* berbasis Flutter yang dirancang *offline-first*, cepat, dan bebas iklan untuk mahasiswa & anak kos: mengelola jadwal harian, pengingat sholat otomatis dengan audio adzan terpisah, anggaran bulanan, hidrasi, latihan kalistenik, hingga fokus belajar dalam satu aplikasi ringan.
 
 ### Sorotan Pembaruan v1.5.3
-- **Pulau 3D**: kalender, segelas air, dumbel, buku dan stopwatch, serta dompet, masing-masing dengan cahaya sejuk dan cahaya menyala.
-- **Belanja per hari** kini per minggu dengan kolom selebar jari, bisa digeser, dan rinciannya menetap di bawah.
+- **Intro Vektor V + Petir (Cold Launch Only):** animasi gambar garis V & sambaran petir 4,5 dtk dengan tirai terbuka, hanya tampil saat aplikasi dibuka dari kondisi mati (tidak mengulang saat kembali dari RAM / *Recent Apps*).
+- **Pulau 3D & Tebing Tanah Menyatu:** langit dinamis mengikuti waktu sholat (Fajar, Siang, Sore, Malam) dengan orbit matahari/bulan, strip streak kapsul 7 hari yang stabil, tebing tanah berlapis tanpa celah, serta optimasi GPU (`BlendMode.modulate`, `cacheWidth`, tanpa `MaskFilter.blur` per-frame).
+- **Celengan Ayam Jago 3D (`RoosterBank`):** menggantikan celengan babi dengan aset `.webp` transparan di atas meja bulat kayu planks, fisika koin 3D jatuh & memantul, serta audio real-time *"cling → krrrrr"*.
+- **Form Jadwal & Alarm Mandiri:** header tab geser **`Tugas | Alarm`**, dial jam anti-scroll, submenu **`Rentang Aktivitas`** (default *Tidak diatur*), dan submenu **`Nada pengingat tugas`**.
+- **Menu `Suara` & BGM:** panel **Musik Latar (BGM)** langsung di luar (default **75%**, mulai otomatis setelah intro & animasi Beranda selesai) + SFX klik biasa diganti getar tipis (*haptic*).
+- **Animasi Transisi & Proporsi Non-Beranda:** indikator pill geser pada seluruh `Segments<T>` (`Menu | Dapur | Belanja`, `Keluar | Masuk | Tabung`, `Grafik | Kalender`, dll.), hapus overlay skeleton 240 ms, dan penyesuaian jarak bawah kartu.
+- **Belanja per hari** urut per minggu (`1–7`, `8–14`, `15–21`, `22–28`, dst.) dengan tombol pill catatan dan **472/472 tes otomatis lulus**.
 
 Rincian: [docs/rilis-1.5.3.md](docs/rilis-1.5.3.md)
 

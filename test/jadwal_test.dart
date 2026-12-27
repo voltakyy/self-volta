@@ -141,8 +141,13 @@ void main() {
     await tester.tap(find.byKey(const Key('jadwal-add')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tugas baru'), findsOneWidget);
-    expect(find.text('Nada alarm kustom'), findsOneWidget);
+    expect(find.text('Tugas'), findsOneWidget);
+    expect(find.text('Alarm'), findsOneWidget);
+    expect(find.text('Jam & pengingat'), findsOneWidget);
+
+    await tester.tap(find.text('Alarm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nada alarm'), findsOneWidget);
     expect(find.text('Pilih audio dari HP'), findsOneWidget);
 
     // Tutup sheet agar timer save/animasi tidak tertinggal.

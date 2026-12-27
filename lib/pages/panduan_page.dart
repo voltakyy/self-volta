@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../tour/chapters.dart';
 import '../tour/tour.dart';
 import 'home/pulau_scene.dart' show Pulau, fr;
-import 'tabungan/celengan.dart';
+import 'tabungan/ayam_bank.dart';
 import '../theme.dart';
 import '../ui_kit.dart';
 import '../widgets.dart';
@@ -255,7 +255,12 @@ class PanduanPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const PigFigure(level: .6, width: 104),
+              const RoosterBank(
+                level: .6,
+                width: 92,
+                coins: 0,
+                grounded: false,
+              ),
             ],
           ),
         ),
